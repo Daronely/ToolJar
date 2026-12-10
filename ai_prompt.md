@@ -68,6 +68,18 @@ Releases are produced by `.github/workflows/release.yml`: pushing a `v*` tag
 builds `tooljar.exe` on `windows-latest` and publishes the exe, a zip and a
 SHA-256 file to the GitHub release page.
 
+When bumping the version in `Cargo.toml`, run `cargo check` once so
+`Cargo.lock` is updated, otherwise `cargo build --locked` fails in CI. The
+current release is `v0.2.0`.
+
+```bash
+sed -i 's/^version = ".*"/version = "0.3.0"/' Cargo.toml
+cargo check --all-targets            # refreshes Cargo.lock
+git add -A && git commit -m "Release 0.3.0"
+git tag v0.3.0 && git push origin main && git push origin v0.3.0
+gh release view v0.3.0               # check that the assets were published
+```
+
 ## 4. What changed in the last refactor
 
 1. **The plugin system was removed completely** (loader, `plugin-api` crate,
