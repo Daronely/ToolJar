@@ -1,0 +1,121 @@
+# ToolJar
+
+A modular Windows toolbox written in Rust. Thirty-three local tools behind one
+polished interface: system monitoring and maintenance, network diagnostics,
+file utilities, developer helpers and everyday small tools - plus a plugin
+system for your own.
+
+ToolJar is offline first. Only the tools on the Network tab talk to the
+internet; everything else runs entirely on your machine.
+
+## Highlights
+
+- **Dashboard** - live CPU, memory, disk, network and temperature tiles, a
+  customisable quick access area and a one-click DNS switch.
+- **System** - a process manager that goes beyond Task Manager (tree view,
+  affinity, priorities, suspend/resume, per-process TCP connections), startup
+  and service managers, detailed battery health, hardware inventory and a
+  Windows cleanup tool that shows exactly what it deletes.
+- **Network** - ping, traceroute, DNS lookup, IP lookup, port checker, Wi-Fi
+  analyser, speed test and a full DNS changer with saved profiles, latency
+  benchmark, DHCP reset and cache flush.
+- **Files** - file converter, batch rename with undo, duplicate finder, OCR
+  (Windows OCR engine with every installed language, Persian and Arabic
+  included), archive manager, file hashes and a disk analyser that shows the
+  heaviest files and folders.
+- **Developer** - JSON formatter with a tree view, JWT decoder, regex tester,
+  API client, SQL formatter and encoding tools.
+- **More** - QR generator (SVG and PNG), password and passphrase generator,
+  clipboard manager, screen colour picker, screenshot tool and unit converter.
+- **Plugins** - drop a library into the `plugins` folder to add your own tools.
+- **Ctrl + K** - search every tool from anywhere, **favourites** and a
+  **dashboard pin** for the tools you use most.
+- Five themes, a custom accent colour, UI scaling and a floating always-on-top
+  system overlay.
+
+## Download
+
+Grab the latest `tooljar.exe` from the
+[releases page](https://github.com/Daronely/ToolJar/releases) and run it. No
+installer and no runtime dependencies are required; ToolJar is a single
+portable executable.
+
+The executable is not code signed, so Windows SmartScreen may show a warning
+the first time you run it: choose **More info > Run anyway**. The binary is
+built from the sources in this repository by the workflow in
+`.github/workflows/release.yml`, and every release publishes the SHA-256 of
+the executable.
+
+## Building from source
+
+Requirements: Rust (stable) and, when cross compiling from Linux, the
+`x86_64-pc-windows-gnu` target plus mingw-w64.
+
+```bash
+cargo build --release --target x86_64-pc-windows-gnu
+# -> target/x86_64-pc-windows-gnu/release/tooljar.exe
+```
+
+On Windows the plain `cargo build --release` is enough.
+
+## Using the tools
+
+- The tab bar adapts to the window width, and every tool is laid out to work
+  from a 640 px window up to a 4K monitor. **Settings > Appearance** has a UI
+  scale slider if you want everything larger.
+- **Ctrl + K** opens the command palette; type part of a tool name and press
+  Enter.
+- The star in a tool header adds it to favourites, the pin adds it to the
+  dashboard quick access area (**Customize** on the dashboard edits the list).
+- Changing DNS, killing protected processes, stopping services and some
+  cleanup categories need administrator rights. ToolJar runs as a normal user
+  and asks Windows for elevation only for the few seconds a privileged action
+  needs.
+- Settings, favourites, DNS profiles and clipboard history live in
+  `%APPDATA%\ToolJar\config.json`.
+
+## Project layout
+
+```
+src/
+  main.rs        entry point, elevated DNS helper mode
+  app.rs         shell: tab bar, sidebar, command palette, status bar
+  tool.rs        Tool trait, ToolCtx, toasts, Job and Channel helpers
+  registry.rs    tool registry and search
+  plugin.rs      plugin loader and C ABI
+  theme.rs       palettes, fonts, egui style
+  ui.rs          shared widgets (cards, buttons, charts, dialogs)
+  icons.rs       SVG icon registry
+  dns.rs         DNS engine (profiles, adapters, benchmark, elevation)
+  stats.rs       background system sampler shared by the dashboard and overlay
+  tabs/          dashboard, settings, plugins
+  tools/         one file per tool
+plugin-api/      Rust bindings for plugin authors
+examples/        reference plugin
+docs/            contributor guide and plugin documentation
+```
+
+`docs/TOOLS.md` explains how to write a tool; `docs/plugins.md` covers the
+plugin ABI.
+
+## Security and antivirus
+
+ToolJar is a normal desktop application: it does not install drivers, does not
+inject code into other processes, does not persist itself and does not pack or
+obfuscate its binary. It reads system information through documented Windows
+APIs and only writes to the registry when you explicitly change the DNS or a
+startup entry.
+
+## Credits
+
+- UI: [egui](https://github.com/emilk/egui) and eframe.
+- Icons: [Lucide](https://lucide.dev) (ISC licence).
+- Fonts: Inter (OFL), JetBrains Mono (OFL), Vazirmatn (OFL) - licences are in
+  `assets/fonts`.
+- Libraries: sysinfo, windows-rs, winreg, wmi, ureq, image, zip, tar, blake3,
+  sha2, regex, sqlformat, qrcode, arboard, rfd and the rest of the crates.io
+  ecosystem.
+
+## Licence
+
+MIT - see [LICENSE](LICENSE).
