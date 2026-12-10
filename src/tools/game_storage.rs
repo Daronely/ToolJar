@@ -124,11 +124,8 @@ impl Tool for GameStorage {
                             Vec2::new(90.0, 18.0),
                             egui::Label::new(RichText::new(&disk.mount).font(font(12.0, "medium")).color(p.text)),
                         );
-                        ui.add_space(4.0);
-                        ui.vertical(|ui| {
-                            ui.add_space(4.0);
-                            ui::progress_bar(ui, fraction, if fraction > 0.9 { p.danger } else { p.accent });
-                        });
+                        let bar_width = (ui.available_width() - 160.0).max(40.0);
+                        ui::progress_bar_width(ui, fraction, if fraction > 0.9 { p.danger } else { p.accent }, bar_width);
                         ui.add_sized(
                             Vec2::new(150.0, 18.0),
                             egui::Label::new(
@@ -166,10 +163,8 @@ impl Tool for GameStorage {
                             Vec2::new((rect.width() * 0.38).max(120.0), 18.0),
                             egui::Label::new(RichText::new(name).font(font(13.0, "medium")).color(p.text)),
                         );
-                        ui.vertical(|ui| {
-                            ui.add_space(6.0);
-                            ui::progress_bar(ui, *bytes as f32 / biggest as f32, p.accent);
-                        });
+                        let bar_width = (ui.available_width() - 100.0).max(40.0);
+                        ui::progress_bar_width(ui, *bytes as f32 / biggest as f32, p.accent, bar_width);
                         ui.add_sized(
                             Vec2::new(90.0, 18.0),
                             egui::Label::new(

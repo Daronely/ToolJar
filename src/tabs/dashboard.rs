@@ -84,13 +84,14 @@ pub fn show(
 
         let wide = ui.available_width() > 900.0;
         if wide {
-            ui.columns(2, |columns| {
-                let left = &mut columns[0];
-                quick_access(left, ctx, registry, customize_open);
-                let right = &mut columns[1];
-                dns_card(right, ctx, dns);
-                right.add_space(12.0);
-                system_card(right, ctx);
+            ui::split_columns(ui, 2, |column, index| {
+                if index == 0 {
+                    quick_access(column, ctx, registry, customize_open);
+                } else {
+                    dns_card(column, ctx, dns);
+                    column.add_space(12.0);
+                    system_card(column, ctx);
+                }
             });
         } else {
             quick_access(ui, ctx, registry, customize_open);
@@ -198,7 +199,11 @@ fn stat_tiles(ui: &mut Ui, ctx: &mut ToolCtx) {
             "thermometer",
             "CPU temp",
             snap.cpu_temp.map(|t| format!("{t:.0} °C")).unwrap_or_else(|| "n/a".to_string()),
-            if snap.cpu_temp.is_some() { "sensor reading".to_string() } else { "no sensor exposed".to_string() },
+            match (&snap.cpu_temp, snap.temp_source.is_empty()) {
+                (Some(_), false) => snap.temp_source.clone(),
+                (Some(_), true) => "sensor reading".to_string(),
+                (None, _) => "no sensor exposed".to_string(),
+            },
             p.danger,
             None,
         ),
@@ -213,7 +218,6 @@ fn stat_tiles(ui: &mut Ui, ctx: &mut ToolCtx) {
 fn stat_tile(ui: &mut Ui, icon: &str, label: &str, value: &str, sub: &str, color: egui::Color32, spark: Option<&[f32]>) {
     let p = palette();
     ui::card(ui, |ui| {
-        ui.set_min_width(180.0);
         ui.horizontal(|ui| {
             let (rect, _) = ui.allocate_exact_size(Vec2::splat(26.0), Sense::hover());
             ui.painter().rect_filled(rect, crate::theme::rounding(8), mix(p.card, color, 0.18));
@@ -224,10 +228,15 @@ fn stat_tile(ui: &mut Ui, icon: &str, label: &str, value: &str, sub: &str, color
         ui.add_space(6.0);
         ui.label(RichText::new(value).font(font(20.0, "semibold")).color(p.text));
         ui.label(RichText::new(sub).font(font(11.0, "medium")).color(p.faint));
-        if let Some(values) = spark {
-            if values.len() > 1 {
-                ui.add_space(6.0);
-                ui::sparkline(ui, values, Some(100.0), color, 26.0);
+        // The graph slot is always reserved so every tile in a row is the
+        // same height.
+        ui.add_space(6.0);
+        match spark {
+            Some(values) if values.len() > 1 => {
+                ui::sparkline(ui, values, None, color, 26.0);
+            }
+            _ => {
+                ui.allocate_exact_size(Vec2::new(ui.available_width(), 26.0), Sense::hover());
             }
         }
     });
@@ -328,7 +337,7 @@ fn dns_card(ui: &mut Ui, ctx: &mut ToolCtx, dns: &mut DnsQuickState) {
             .map(|p| format!("{}  ({})", p.name, p.primary))
             .unwrap_or_else(|| "Select a profile".to_string());
 
-        egui::ComboBox::from_id_source("dns_quick_profile")
+        egui::ComboBox::from_id_salt("dns_quick_profile")
             .selected_text(selected_name)
             .width(ui.available_width())
             .show_ui(ui, |ui| {
@@ -409,7 +418,7 @@ fn customize_window(egui_ctx: &egui::Context, ctx: &mut ToolCtx, registry: &Regi
             ui.label(RichText::new("Pick the tools that appear on your dashboard.").color(p.muted));
             ui.add_space(8.0);
             egui::ScrollArea::vertical()
-                .id_source("customize_scroll")
+                .id_salt("customize_scroll")
                 .max_height(360.0)
                 .show(ui, |ui| {
                     for tab in [Tab::System, Tab::Network, Tab::Files, Tab::Developer, Tab::Gaming, Tab::More] {
@@ -435,6 +444,10 @@ fn customize_window(egui_ctx: &egui::Context, ctx: &mut ToolCtx, registry: &Regi
 }
 
 /// Lay out `count` items in as many columns as the width allows.
+///
+/// The row spacing is zeroed while the columns are placed, otherwise the
+/// default item spacing is added on top of the gap and the row overflows the
+/// content area by a few pixels.
 pub fn responsive_grid(ui: &mut Ui, min_width: f32, count: usize, mut add: impl FnMut(&mut Ui, usize)) {
     if count == 0 {
         return;
@@ -442,10 +455,11 @@ pub fn responsive_grid(ui: &mut Ui, min_width: f32, count: usize, mut add: impl 
     let total = ui.available_width();
     let cols = ((total / min_width).floor() as usize).clamp(1, count);
     let gap = 10.0;
-    let width = (total - gap * (cols as f32 - 1.0)) / cols as f32;
+    let width = ((total - gap * (cols as f32 - 1.0)) / cols as f32).max(40.0);
     let mut index = 0;
     while index < count {
         ui.horizontal_top(|ui| {
+            ui.spacing_mut().item_spacing.x = 0.0;
             for column in 0..cols {
                 if index >= count {
                     break;

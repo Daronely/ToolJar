@@ -159,7 +159,6 @@ impl Tool for GamingNetwork {
             crate::tabs::dashboard::responsive_grid(ui, 200.0, tiles.len(), |ui, index| {
                 let (icon, label, value, color) = &tiles[index];
                 ui::card(ui, |ui| {
-                    ui.set_min_width(160.0);
                     ui.horizontal(|ui| {
                         let (rect, _) = ui.allocate_exact_size(Vec2::splat(24.0), Sense::hover());
                         ui.painter().rect_filled(rect, crate::theme::rounding(8), crate::theme::mix(p.card, *color, 0.18));

@@ -50,6 +50,8 @@ pub struct Snapshot {
     pub rx_rate: f64,
     pub tx_rate: f64,
     pub cpu_temp: Option<f32>,
+    /// Name of the sensor that produced `cpu_temp`, empty when unknown.
+    pub temp_source: String,
     pub temps: Vec<(String, f32)>,
     pub uptime: u64,
     pub process_count: usize,
@@ -75,6 +77,7 @@ impl Default for Snapshot {
             rx_rate: 0.0,
             tx_rate: 0.0,
             cpu_temp: None,
+            temp_source: String::new(),
             temps: Vec::new(),
             uptime: 0,
             process_count: 0,
@@ -196,15 +199,19 @@ fn sampler(shared: Arc<Mutex<Snapshot>>) {
             })
             .collect();
 
-        let mut temps = Vec::new();
-        for c in components.list() {
-            let t = c.temperature();
-            if t > 0.0 {
-                temps.push((c.label().to_string(), t));
+        // Hardware sensors that the cross platform backend cannot see.
+        let sensors = crate::hwmon::sensors();
+        let mut temps: Vec<(String, f32)> = sensors
+            .iter()
+            .map(|s| (format!("{} ({})", s.label, s.source), s.celsius))
+            .collect();
+        for component in components.list() {
+            let value = component.temperature();
+            if value > 5.0 && !temps.iter().any(|(label, _)| label.starts_with(component.label())) {
+                temps.push((component.label().to_string(), value));
             }
         }
 
-        // Hardware sensors that the cross platform backend cannot see.
         let cpu_temp = crate::hwmon::cpu_temperature().or_else(|| {
             temps
                 .iter()
@@ -214,6 +221,7 @@ fn sampler(shared: Arc<Mutex<Snapshot>>) {
                 })
                 .map(|(_, t)| *t)
         });
+        let temp_source = crate::hwmon::cpu_reading().map(|r| r.source.to_string()).unwrap_or_default();
 
         let mut guard = shared.lock().unwrap_or_else(|e| e.into_inner());
         guard.cpu_usage = cpu_usage;
@@ -229,6 +237,7 @@ fn sampler(shared: Arc<Mutex<Snapshot>>) {
         guard.tx_rate = tx_rate;
         guard.temps = temps;
         guard.cpu_temp = cpu_temp;
+        guard.temp_source = temp_source;
         guard.uptime = sysinfo::System::uptime();
         guard.process_count = sys.processes().len();
         guard.host_name = sysinfo::System::host_name().unwrap_or_default();

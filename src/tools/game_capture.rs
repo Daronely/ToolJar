@@ -191,9 +191,12 @@ impl Tool for GameCapture {
         ui::scroll_area(ui, "game_capture_scroll", |ui| {
             let wide = ui.available_width() > 820.0;
             if wide {
-                ui.columns(2, |columns| {
-                    self.screenshot_card(&mut columns[0], ctx);
-                    self.recording_card(&mut columns[1], ctx);
+                ui::split_columns(ui, 2, |column, index| {
+                    if index == 0 {
+                        self.screenshot_card(column, ctx);
+                    } else {
+                        self.recording_card(column, ctx);
+                    }
                 });
             } else {
                 self.screenshot_card(ui, ctx);
@@ -279,17 +282,17 @@ impl GameCapture {
                     .color(p.muted),
             );
             ui.add_space(8.0);
-            ui.horizontal_wrapped(|ui| {
-                ui.label(RichText::new("Frame rate").font(font(12.0, "medium")).color(p.muted));
-                ui.add(egui::Slider::new(&mut self.fps, 2..=30).suffix(" fps"));
-                ui.add_space(8.0);
-                ui.label(RichText::new("Length").font(font(12.0, "medium")).color(p.muted));
-                ui.add(egui::Slider::new(&mut self.seconds, 1..=60).suffix(" s"));
-            });
-            ui.horizontal_wrapped(|ui| {
-                ui.label(RichText::new("Resolution").font(font(12.0, "medium")).color(p.muted));
-                ui.add(egui::Slider::new(&mut self.scale, 10..=100).suffix(" %"));
-            });
+            for (label, slider) in [
+                ("Frame rate", egui::Slider::new(&mut self.fps, 2..=30).suffix(" fps")),
+                ("Length", egui::Slider::new(&mut self.seconds, 1..=60).suffix(" s")),
+                ("Resolution", egui::Slider::new(&mut self.scale, 10..=100).suffix(" %")),
+            ] {
+                ui.horizontal(|ui| {
+                    ui.add_sized(Vec2::new(90.0, 20.0), egui::Label::new(RichText::new(label).font(font(12.0, "medium")).color(p.muted)));
+                    let width = (ui.available_width() - 4.0).max(80.0);
+                    ui.add_sized(Vec2::new(width, 20.0), slider);
+                });
+            }
             ui.add_space(10.0);
 
             let recording = self.record_job.is_running();

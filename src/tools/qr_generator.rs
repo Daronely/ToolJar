@@ -216,7 +216,7 @@ impl QrGenerator {
             });
 
             ui::section_label(ui, "Module size");
-            ui.horizontal(|ui| {
+            ui.horizontal_wrapped(|ui| {
                 ui.add(egui::Slider::new(&mut self.module_size, 2..=24).suffix(" px"));
                 ui.label(RichText::new("Size of one module in the SVG and PNG output").font(font(12.0, "medium")).color(p.muted));
             });
@@ -356,14 +356,22 @@ impl QrGenerator {
                 let preview: String = item.text.replace('\n', " ");
                 let preview = crate::util::truncate_middle(&preview, 56);
                 ui.horizontal(|ui| {
-                    let label = ui.add(
-                        egui::Label::new(RichText::new(preview).font(theme::mono(12.0)).color(p.text))
-                            .sense(Sense::click())
-                            .truncate(),
+                    let badge_width = 170.0;
+                    let label_width = (ui.available_width() - badge_width).max(80.0);
+                    ui.allocate_ui_with_layout(
+                        Vec2::new(label_width, 20.0),
+                        Layout::left_to_right(Align::Center),
+                        |ui| {
+                            let label = ui.add(
+                                egui::Label::new(RichText::new(preview).font(theme::mono(12.0)).color(p.text))
+                                    .sense(Sense::click())
+                                    .truncate(),
+                            );
+                            if label.clicked() {
+                                restore = Some(index);
+                            }
+                        },
                     );
-                    if label.clicked() {
-                        restore = Some(index);
-                    }
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                         ui::badge(ui, &format!("{} px", item.module_size), p.muted);
                         ui::badge(ui, EC_OPTIONS[item.ec.min(EC_OPTIONS.len() - 1)].label, p.accent);
@@ -432,10 +440,12 @@ impl Tool for QrGenerator {
 
         ui::scroll_area(ui, "qr_generator", |ui| {
             if ui.available_width() > 700.0 {
-                ui.columns(2, |columns| {
-                    let (left, right) = columns.split_at_mut(1);
-                    self.input_card(&mut left[0]);
-                    self.preview_card(&mut right[0], ctx);
+                ui::split_columns(ui, 2, |column, index| {
+                    if index == 0 {
+                        self.input_card(column);
+                    } else {
+                        self.preview_card(column, ctx);
+                    }
                 });
             } else {
                 self.input_card(ui);

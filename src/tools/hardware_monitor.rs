@@ -3,7 +3,7 @@
 
 use std::time::{Duration, Instant};
 
-use egui::{Align, Layout, RichText, Sense, Ui, Vec2};
+use egui::{RichText, Sense, Ui, Vec2};
 
 use crate::gaming::{self, GpuInfo};
 use crate::icons;
@@ -35,7 +35,6 @@ impl HardwareMonitor {
     fn tile(ui: &mut Ui, icon: &str, label: &str, value: &str, sub: &str, color: egui::Color32, spark: Option<&[f32]>, max: Option<f32>) {
         let p = palette();
         ui::card(ui, |ui| {
-            ui.set_min_width(170.0);
             ui.horizontal(|ui| {
                 let (rect, _) = ui.allocate_exact_size(Vec2::splat(26.0), Sense::hover());
                 ui.painter().rect_filled(rect, crate::theme::rounding(8), crate::theme::mix(p.card, color, 0.18));
@@ -46,10 +45,13 @@ impl HardwareMonitor {
             ui.add_space(6.0);
             ui.label(RichText::new(value).font(font(20.0, "semibold")).color(p.text));
             ui.label(RichText::new(sub).font(font(11.0, "medium")).color(p.faint));
-            if let Some(values) = spark {
-                if values.len() > 1 {
-                    ui.add_space(6.0);
+            ui.add_space(6.0);
+            match spark {
+                Some(values) if values.len() > 1 => {
                     ui::sparkline(ui, values, max, color, 30.0);
+                }
+                _ => {
+                    ui.allocate_exact_size(Vec2::new(ui.available_width(), 30.0), Sense::hover());
                 }
             }
         });
@@ -120,7 +122,11 @@ impl Tool for HardwareMonitor {
                     "thermometer",
                     "CPU temp",
                     temp.map(|t| format!("{t:.0} °C")).unwrap_or_else(|| "n/a".to_string()),
-                    if temp.is_some() { "sensor reading".to_string() } else { "no sensor exposed".to_string() },
+                    if temp.is_some() {
+                        if snap.temp_source.is_empty() { "sensor reading".to_string() } else { snap.temp_source.clone() }
+                    } else {
+                        "no sensor exposed".to_string()
+                    },
                     p.danger,
                     None,
                     None,
@@ -162,10 +168,8 @@ impl Tool for HardwareMonitor {
                         ui.add_sized(Vec2::new(54.0, 18.0), egui::Label::new(RichText::new(format!("Core {index}")).font(font(11.0, "medium")).color(p.muted)));
                         ui.add_space(4.0);
                         let color = if usage > 85.0 { p.danger } else if usage > 60.0 { p.warning } else { p.accent };
-                        ui.vertical(|ui| {
-                            ui.add_space(4.0);
-                            ui::progress_bar(ui, usage / 100.0, color);
-                        });
+                        let bar_width = (ui.available_width() - 50.0).max(30.0);
+                        ui::progress_bar_width(ui, usage / 100.0, color, bar_width);
                         ui.add_sized(Vec2::new(40.0, 18.0), egui::Label::new(RichText::new(format!("{usage:.0}%")).font(font(11.0, "semibold")).color(p.text)));
                     });
                 });
@@ -175,9 +179,12 @@ impl Tool for HardwareMonitor {
             // GPU and sensors
             let wide = ui.available_width() > 760.0;
             if wide {
-                ui.columns(2, |columns| {
-                    Self::gpu_card(&mut columns[0], &self.gpu, &self.gpu_error);
-                    Self::sensor_card(&mut columns[1], ctx);
+                ui::split_columns(ui, 2, |column, index| {
+                    if index == 0 {
+                        Self::gpu_card(column, &self.gpu, &self.gpu_error);
+                    } else {
+                        Self::sensor_card(column, ctx);
+                    }
                 });
             } else {
                 Self::gpu_card(ui, &self.gpu, &self.gpu_error);
@@ -241,6 +248,9 @@ impl HardwareMonitor {
                 "CPU package",
                 &snap.cpu_temp.map(|t| format!("{t:.1} °C")).unwrap_or_else(|| "not exposed".to_string()),
             );
+            if !snap.temp_source.is_empty() {
+                ui::kv_row(ui, "Sensor", &snap.temp_source);
+            }
             if snap.temps.is_empty() {
                 ui.add_space(4.0);
                 ui.label(

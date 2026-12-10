@@ -95,6 +95,7 @@ impl Tool for GameLauncher {
             let width = (ui.available_width() - gap * (columns as f32 - 1.0)) / columns as f32;
             for chunk in visible.chunks(columns) {
                 ui.horizontal_top(|ui| {
+                    ui.spacing_mut().item_spacing.x = 0.0;
                     for (index, game) in chunk.iter().enumerate() {
                         ui.allocate_ui_with_layout(Vec2::new(width, 0.0), Layout::top_down(Align::Min), |ui| {
                             let mut entry = (*game).clone();

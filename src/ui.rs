@@ -9,37 +9,52 @@ use crate::icons;
 use crate::theme::{self, mix, palette};
 
 /// Rounded card container.
+///
+/// The card always fills the width it is given. Without that, a card in a grid
+/// column shrinks to its content and the columns stop lining up.
 pub fn card<R>(ui: &mut Ui, add: impl FnOnce(&mut Ui) -> R) -> R {
     let p = palette();
-    egui::Frame::none()
+    let width = ui.available_width();
+    let response = egui::Frame::none()
         .fill(p.card)
         .stroke(Stroke::new(1.0_f32, p.border))
         .rounding(crate::theme::rounding(theme::radius()))
         .inner_margin(Margin::same(14.0))
-        .show(ui, add)
-        .inner
+        .show(ui, |ui| {
+            ui.set_min_width((width - 28.0).max(40.0));
+            add(ui)
+        });
+    response.inner
 }
 
 /// Card that returns the frame response, so callers can make it clickable.
 pub fn card_response<R>(ui: &mut Ui, add: impl FnOnce(&mut Ui) -> R) -> Response {
     let p = palette();
+    let width = ui.available_width();
     egui::Frame::none()
         .fill(p.card)
         .stroke(Stroke::new(1.0_f32, p.border))
         .rounding(theme::rounding(theme::radius()))
         .inner_margin(Margin::same(14.0))
-        .show(ui, add)
+        .show(ui, |ui| {
+            ui.set_min_width((width - 28.0).max(40.0));
+            add(ui)
+        })
         .response
 }
 
 /// Card without inner margin, useful for tables and lists.
 pub fn card_flush<R>(ui: &mut Ui, add: impl FnOnce(&mut Ui) -> R) -> R {
     let p = palette();
+    let width = ui.available_width();
     egui::Frame::none()
         .fill(p.card)
         .stroke(Stroke::new(1.0_f32, p.border))
         .rounding(crate::theme::rounding(theme::radius()))
-        .show(ui, add)
+        .show(ui, |ui| {
+            ui.set_min_width(width.max(40.0));
+            add(ui)
+        })
         .inner
 }
 
@@ -48,6 +63,26 @@ pub fn section_label(ui: &mut Ui, text: &str) {
     ui.add_space(4.0);
     ui.label(RichText::new(text.to_uppercase()).font(theme::font(11.0, "semibold")).color(palette().faint));
     ui.add_space(2.0);
+}
+
+/// Split the available width into `count` equal columns.
+///
+/// `add` is called once per column with the column index. Unlike
+/// [`egui::Ui::columns`] the columns keep exactly the same width and never
+/// overflow the content area.
+pub fn split_columns(ui: &mut Ui, count: usize, mut add: impl FnMut(&mut Ui, usize)) {
+    let gap = 10.0;
+    let total = ui.available_width();
+    let width = ((total - gap * (count as f32 - 1.0)) / count as f32).max(40.0);
+    ui.horizontal_top(|ui| {
+        ui.spacing_mut().item_spacing.x = 0.0;
+        for index in 0..count {
+            if index > 0 {
+                ui.add_space(gap);
+            }
+            ui.allocate_ui_with_layout(Vec2::new(width, 0.0), Layout::top_down(Align::Min), |ui| add(ui, index));
+        }
+    });
 }
 
 /// Tool page header: title, description and an optional right side slot.
@@ -190,12 +225,22 @@ pub fn kv_row_mono(ui: &mut Ui, key: &str, value: &str) {
     });
 }
 
-/// Thin progress bar.
+/// Thin progress bar that fills the available width.
+///
+/// Use this in vertical layouts. Inside a horizontal row that holds more
+/// widgets after the bar, use [`progress_bar_width`] instead, otherwise the
+/// bar takes the whole remaining width and pushes the next widget out of the
+/// panel.
 pub fn progress_bar(ui: &mut Ui, fraction: f32, color: Color32) -> Response {
+    let width = ui.available_width().max(30.0);
+    progress_bar_width(ui, fraction, color, width)
+}
+
+/// Thin progress bar with an explicit width.
+pub fn progress_bar_width(ui: &mut Ui, fraction: f32, color: Color32, width: f32) -> Response {
     let p = palette();
     let height = 6.0;
-    let width = ui.available_width().max(30.0);
-    let (rect, resp) = ui.allocate_exact_size(Vec2::new(width, height), Sense::hover());
+    let (rect, resp) = ui.allocate_exact_size(Vec2::new(width.max(24.0), height), Sense::hover());
     ui.painter().rect_filled(rect, crate::theme::rounding(3), p.input);
     let f = fraction.clamp(0.0, 1.0);
     if f > 0.0 {
