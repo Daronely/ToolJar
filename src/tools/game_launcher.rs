@@ -152,7 +152,14 @@ impl Tool for GameLauncher {
                                         }
                                     }
                                     let favorite = entry.favorite;
-                                    if ui::icon_button(ui, "star", if favorite { "Unfavorite" } else { "Favorite" }).clicked() {
+                                    if ui::icon_button_colored(
+                                        ui,
+                                        "star",
+                                        if favorite { "Unfavorite" } else { "Favorite" },
+                                        if favorite { Some(p.gold) } else { None },
+                                    )
+                                    .clicked()
+                                    {
                                         entry.favorite = !favorite;
                                         changed = true;
                                     }

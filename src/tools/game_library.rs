@@ -479,7 +479,7 @@ impl GameLibrary {
                         ui,
                         egui::Rect::from_min_size(egui::pos2(rect.right() - 26.0, rect.center().y - 7.0), Vec2::splat(14.0)),
                         "star",
-                        p.warning,
+                        p.gold,
                     );
                 }
                 if resp.clicked() {

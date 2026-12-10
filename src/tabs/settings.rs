@@ -216,6 +216,25 @@ pub fn show(ui: &mut Ui, config: &mut AppConfig, changed: &mut bool, toasts: &mu
                     ui.add_sized(Vec2::new(120.0, 24.0), egui::Label::new(RichText::new("Opacity").color(p.text)));
                     ui.add(egui::Slider::new(&mut config.overlay.opacity, 0.4..=1.0).step_by(0.02));
                 });
+                ui::soft_separator(ui);
+                ui::switch_row(
+                    ui,
+                    "FPS counter",
+                    "An always-on-top frame rate counter you can place in any corner",
+                    &mut config.fps.enabled,
+                );
+                ui.horizontal_wrapped(|ui| {
+                    ui.add_sized(Vec2::new(120.0, 24.0), egui::Label::new(RichText::new("Position").color(p.text)));
+                    egui::ComboBox::from_id_salt("settings_fps_corner")
+                        .selected_text(config.fps.corner.name())
+                        .width(180.0)
+                        .show_ui(ui, |ui| {
+                            for corner in crate::config::OverlayCorner::ALL {
+                                ui.selectable_value(&mut config.fps.corner, corner, corner.name());
+                            }
+                        });
+                });
+                ui::switch_row(ui, "Show frame time", "Add the milliseconds line to the counter", &mut config.fps.show_frame_time);
             });
 
             // ----------------------------------------------------------------- about

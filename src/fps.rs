@@ -119,7 +119,7 @@ pub fn self_sample() -> FpsSample {
     let mut meter = self_meter().lock().unwrap_or_else(|e| e.into_inner());
     let now = Instant::now();
     match meter.last_poll {
-        Some(at) if now.duration_since(at) >= Duration::from_millis(400) => {
+        Some(at) if now.duration_since(at) >= Duration::from_millis(250) => {
             let elapsed = now.duration_since(at).as_secs_f32();
             meter.fps = (meter.frames - meter.last_frames) as f32 / elapsed.max(0.001);
             meter.last_frames = meter.frames;
@@ -195,7 +195,7 @@ pub fn sample() -> Option<FpsSample> {
 
     let now = Instant::now();
     match st.last_poll {
-        Some(at) if now.duration_since(at) >= Duration::from_millis(400) => {
+        Some(at) if now.duration_since(at) >= Duration::from_millis(250) => {
             let elapsed = now.duration_since(at).as_secs_f32();
             st.fps = (count.saturating_sub(st.last_count)) as f32 / elapsed.max(0.001);
             st.last_count = count;
@@ -313,7 +313,17 @@ mod imp {
         );
 
         let mut session = windows::Win32::System::Diagnostics::Etw::CONTROLTRACE_HANDLE::default();
-        let status = StartTraceW(&mut session, PCWSTR(name.as_ptr()), properties);
+        let mut status = StartTraceW(&mut session, PCWSTR(name.as_ptr()), properties);
+        if status.0 == 183 {
+            // Another copy of ToolJar left the session behind: stop it and retry.
+            let _ = ControlTraceW(
+                windows::Win32::System::Diagnostics::Etw::CONTROLTRACE_HANDLE::default(),
+                PCWSTR(name.as_ptr()),
+                properties,
+                EVENT_TRACE_CONTROL_STOP,
+            );
+            status = StartTraceW(&mut session, PCWSTR(name.as_ptr()), properties);
+        }
         if status.0 != 0 {
             let mut st = lock();
             st.running = false;
