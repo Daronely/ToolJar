@@ -17,7 +17,6 @@ pub struct GameLauncher {
     query: String,
     apply_profile: bool,
     last_started: Option<String>,
-    active_plan: Option<String>,
     previous_plan: Option<String>,
 }
 

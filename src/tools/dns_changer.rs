@@ -482,6 +482,17 @@ impl DnsChanger {
                         });
                         let servers = if adapter.servers.is_empty() { "automatic".to_string() } else { adapter.servers.join(", ") };
                         ui.label(RichText::new(servers).font(mono(11.0)).color(p.muted));
+                        let source = if adapter.dhcp { "DNS from DHCP" } else { "static DNS" };
+                        let addresses = if adapter.addresses.is_empty() {
+                            "no address".to_string()
+                        } else {
+                            adapter.addresses.join(", ")
+                        };
+                        ui.label(
+                            RichText::new(format!("{source}  -  {addresses}"))
+                                .font(font(11.0, "medium"))
+                                .color(p.faint),
+                        );
                     });
                 });
                 ui.add_space(4.0);
@@ -575,7 +586,7 @@ impl DnsChanger {
 
 fn profile_fields(ui: &mut Ui, profile: &mut DnsProfile) {
     let p = palette();
-    let mut field = |ui: &mut Ui, label: &str, value: &mut String, hint: &str| {
+    let field = |ui: &mut Ui, label: &str, value: &mut String, hint: &str| {
         ui.horizontal(|ui| {
             ui.add_sized(egui::vec2(90.0, 22.0), egui::Label::new(RichText::new(label).font(font(12.0, "medium")).color(p.muted)));
             ui.add(egui::TextEdit::singleline(value).hint_text(hint).desired_width(ui.available_width()));

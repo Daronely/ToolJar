@@ -358,8 +358,8 @@ struct LoadedFile {
 }
 
 enum Msg {
-    Applied { renamed: usize, errors: Vec<String>, undo: Vec<(PathBuf, PathBuf)> },
-    Undone { restored: usize, errors: Vec<String> },
+    Applied { renamed: usize, undo: Vec<(PathBuf, PathBuf)> },
+    Undone { restored: usize },
     Failed(String),
 }
 
@@ -461,7 +461,7 @@ fn rename_batch(
         done.fetch_add(1, Ordering::Relaxed);
     }
     let mut finished = 0usize;
-    for (tmp, to, original) in staged.iter() {
+    for (tmp, to, _original) in staged.iter() {
         if let Err(e) = std::fs::rename(tmp, to) {
             // undo the finished renames, then restore the staged files
             for (done_tmp, done_to, _) in staged.iter().take(finished) {
@@ -628,9 +628,9 @@ impl BatchRename {
             let msg = match result {
                 Ok(()) => {
                     if forward {
-                        Msg::Applied { renamed: pairs.len(), errors: Vec::new(), undo: pairs }
+                        Msg::Applied { renamed: pairs.len(), undo: pairs }
                     } else {
-                        Msg::Undone { restored: pairs.len(), errors: Vec::new() }
+                        Msg::Undone { restored: pairs.len() }
                     }
                 }
                 Err(e) => {

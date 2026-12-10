@@ -5,7 +5,6 @@
 //! the floating overlay and several tools read from the same handle, so the
 //! whole application shares one sampling loop.
 
-use std::collections::VecDeque;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -112,12 +111,6 @@ impl StatsHandle {
             .spawn(move || sampler(shared))
             .ok();
         handle
-    }
-
-    /// Read the latest snapshot with a closure (cheap, no allocation).
-    pub fn read<R>(&self, f: impl FnOnce(&Snapshot) -> R) -> R {
-        let guard = self.shared.lock().unwrap_or_else(|e| e.into_inner());
-        f(&guard)
     }
 
     /// Copy of the latest snapshot.
@@ -248,40 +241,5 @@ fn sampler(shared: Arc<Mutex<Snapshot>>) {
         push_history(&mut guard.rx_history, rx);
         push_history(&mut guard.tx_history, tx);
         drop(guard);
-    }
-}
-
-/// A small ring buffer of samples, handy for sparklines.
-#[derive(Clone, Debug, Default)]
-pub struct History {
-    values: VecDeque<f32>,
-}
-
-impl History {
-    pub fn new() -> Self {
-        Self { values: VecDeque::new() }
-    }
-
-    pub fn push(&mut self, value: f32) {
-        self.values.push_back(value);
-        while self.values.len() > HISTORY_LEN {
-            self.values.pop_front();
-        }
-    }
-
-    pub fn values(&self) -> Vec<f32> {
-        self.values.iter().copied().collect()
-    }
-
-    pub fn max(&self) -> f32 {
-        self.values.iter().copied().fold(0.0, f32::max)
-    }
-
-    pub fn len(&self) -> usize {
-        self.values.len()
-    }
-
-    pub fn is_empty(&self) -> bool {
-        self.values.is_empty()
     }
 }

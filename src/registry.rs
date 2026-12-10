@@ -29,14 +29,6 @@ impl Registry {
         &self.entries
     }
 
-    pub fn len(&self) -> usize {
-        self.entries.len()
-    }
-
-    pub fn is_empty(&self) -> bool {
-        self.entries.is_empty()
-    }
-
     pub fn index_of(&self, id: &str) -> Option<usize> {
         self.entries.iter().position(|e| e.info.id == id)
     }

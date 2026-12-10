@@ -355,7 +355,7 @@ fn open_process(pid: u32, access: u32) -> Result<windows::Win32::Foundation::HAN
     let handle = unsafe { OpenProcess(PROCESS_ACCESS_RIGHTS(access), false, pid) }
         .map_err(|e| format!("cannot open process {pid}: {e}"))?;
     if handle.is_invalid() {
-        unsafe { CloseHandle(handle) };
+        unsafe { let _ = CloseHandle(handle); }
         return Err(format!("cannot open process {pid}"));
     }
     Ok(handle)
@@ -378,7 +378,7 @@ pub fn set_priority(pid: u32, priority: &str) -> Result<(), String> {
     };
     let handle = open_process(pid, PROCESS_SET_INFORMATION.0)?;
     let result = unsafe { SetPriorityClass(handle, class) };
-    unsafe { CloseHandle(handle) };
+    unsafe { let _ = CloseHandle(handle); }
     result.map_err(|e| format!("could not change the priority: {e}"))
 }
 
@@ -398,7 +398,7 @@ pub fn set_affinity(pid: u32, cores: u32) -> Result<(), String> {
     let mask: usize = if cores >= 64 { usize::MAX } else { (1usize << cores) - 1 };
     let handle = open_process(pid, PROCESS_SET_INFORMATION.0)?;
     let result = unsafe { SetProcessAffinityMask(handle, mask) };
-    unsafe { CloseHandle(handle) };
+    unsafe { let _ = CloseHandle(handle); }
     result.map_err(|e| format!("could not change the CPU affinity: {e}"))
 }
 
@@ -431,7 +431,7 @@ fn for_each_thread(pid: u32, mut f: impl FnMut(windows::Win32::Foundation::HANDL
                     if let Ok(thread) = OpenThread(THREAD_SUSPEND_RESUME, false, entry.th32ThreadID) {
                         if !thread.is_invalid() {
                             f(thread);
-                            CloseHandle(thread);
+                            let _ = CloseHandle(thread);
                             count += 1;
                         }
                     }
@@ -441,7 +441,7 @@ fn for_each_thread(pid: u32, mut f: impl FnMut(windows::Win32::Foundation::HANDL
                 }
             }
         }
-        CloseHandle(snapshot);
+        let _ = CloseHandle(snapshot);
         Ok(count)
     }
 }
@@ -492,14 +492,6 @@ pub fn find_process(exe: &str) -> Option<u32> {
         .map(|p| p.pid().as_u32())
 }
 
-/// Executable name of a game entry, when it launches a file directly.
-pub fn executable_of(entry: &GameEntry) -> Option<String> {
-    let target = entry.launch.trim().trim_matches('"');
-    if target.contains("://") {
-        return None;
-    }
-    Path::new(target).file_name().map(|n| n.to_string_lossy().to_string())
-}
 
 // ------------------------------------------------------------------ power plan
 

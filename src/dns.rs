@@ -307,15 +307,26 @@ fn write_dns(primary: &str, secondary: &str, guids: &[String]) -> Result<String,
             v
         };
         for mut command in commands {
-            // `name=` needs the adapter name in the same argument, quoted.
+            // `name=` needs the adapter name in the same argument. It is quoted
+            // because adapter names such as "Wi-Fi 2" contain spaces.
             let mut argv: Vec<String> = command.drain(..).map(|s| s.to_string()).collect();
             if let Some(slot) = argv.iter_mut().find(|a| a.as_str() == "name=") {
-                *slot = format!("name={name}");
+                *slot = format!("name=\"{name}\"");
             }
-            let _ = std::process::Command::new("netsh")
-                .args(&argv)
-                .output()
-                .map_err(|e| errors.push(format!("netsh: {e}")));
+            match std::process::Command::new("netsh").args(&argv).output() {
+                Ok(output) => {
+                    if !output.status.success() {
+                        let message = String::from_utf8_lossy(&output.stdout);
+                        let message = message.trim();
+                        errors.push(format!(
+                            "{}: netsh failed{}",
+                            adapter.name,
+                            if message.is_empty() { String::new() } else { format!(" ({message})") }
+                        ));
+                    }
+                }
+                Err(e) => errors.push(format!("netsh: {e}")),
+            }
         }
     }
 

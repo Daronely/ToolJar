@@ -226,7 +226,7 @@ impl OcrTool {
         };
         let rgba = image.rgba.clone();
         let (width, height) = (image.width, image.height);
-        let path = image.path.clone();
+        let _path = image.path.clone();
         let engine = self.engine;
         let language = self.selected_language.clone();
         let tesseract = self.tesseract_path.clone();

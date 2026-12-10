@@ -4,7 +4,6 @@ use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 
 use crate::theme::ThemeSettings;
-use crate::tool::Tab;
 
 /// A saved DNS preset.
 #[derive(Clone, Debug, Serialize, Deserialize)]

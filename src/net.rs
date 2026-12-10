@@ -42,15 +42,6 @@ pub fn tcp_latency(ip: IpAddr, port: u16, timeout: Duration) -> Option<f32> {
 }
 
 /// Check whether a TCP port is open.
-pub fn port_open(host: &str, port: u16, timeout: Duration) -> Result<bool, String> {
-    let addrs = resolve(host)?;
-    for ip in addrs {
-        if tcp_connect(ip, port, timeout).is_ok() {
-            return Ok(true);
-        }
-    }
-    Ok(false)
-}
 
 /// Latency probe used when ICMP is unavailable (UDP/TCP fallback).
 pub fn best_latency_ms(host: &str, ports: &[u16], timeout: Duration) -> Option<f32> {

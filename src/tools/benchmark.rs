@@ -19,7 +19,6 @@ pub struct BenchResult {
     pub value: String,
     pub detail: String,
     pub score: f32,
-    pub unit: String,
 }
 
 pub struct Benchmark {
@@ -165,7 +164,6 @@ impl Tool for Benchmark {
                                 value: format!("{single:.0} rounds/s"),
                                 detail: "prime sieve workload".to_string(),
                                 score: (single / 60.0) as f32,
-                                unit: "rounds/s".to_string(),
                             });
 
                             progress.store(2, Ordering::Relaxed);
@@ -175,7 +173,6 @@ impl Tool for Benchmark {
                                 value: format!("{multi:.0} rounds/s"),
                                 detail: format!("scaling {:.1}x", multi / single.max(1.0)),
                                 score: (multi / (60.0 * threads as f64)) as f32,
-                                unit: "rounds/s".to_string(),
                             });
 
                             progress.store(3, Ordering::Relaxed);
@@ -185,7 +182,6 @@ impl Tool for Benchmark {
                                 value: format!("{memory:.0} MB/s"),
                                 detail: "64 MB write plus read".to_string(),
                                 score: (memory / 100.0) as f32,
-                                unit: "MB/s".to_string(),
                             });
 
                             progress.store(4, Ordering::Relaxed);
@@ -196,14 +192,12 @@ impl Tool for Benchmark {
                                         value: format!("{write:.0} MB/s"),
                                         detail: "32 MB sequential write".to_string(),
                                         score: (write / 100.0) as f32,
-                                        unit: "MB/s".to_string(),
                                     });
                                     out.push(BenchResult {
                                         name: "Disk read".to_string(),
                                         value: format!("{read:.0} MB/s"),
                                         detail: "32 MB sequential read".to_string(),
                                         score: (read / 100.0) as f32,
-                                        unit: "MB/s".to_string(),
                                     });
                                 }
                                 Err(e) => out.push(BenchResult {
@@ -211,7 +205,6 @@ impl Tool for Benchmark {
                                     value: "unavailable".to_string(),
                                     detail: e,
                                     score: 0.0,
-                                    unit: String::new(),
                                 }),
                             }
                             progress.store(5, Ordering::Relaxed);

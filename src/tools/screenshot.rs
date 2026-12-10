@@ -172,7 +172,7 @@ pub(crate) fn capture(region: ScreenRect) -> Result<image::RgbaImage, String> {
         }
         let bitmap = CreateCompatibleBitmap(screen, region.width, region.height);
         if bitmap.is_invalid() {
-            DeleteDC(memory);
+            let _ = DeleteDC(memory);
             ReleaseDC(HWND::default(), screen);
             return Err("Could not create the capture bitmap.".to_string());
         }
@@ -210,8 +210,8 @@ pub(crate) fn capture(region: ScreenRect) -> Result<image::RgbaImage, String> {
         );
 
         SelectObject(memory, previous);
-        DeleteObject(bitmap);
-        DeleteDC(memory);
+        let _ = DeleteObject(bitmap);
+        let _ = DeleteDC(memory);
         ReleaseDC(HWND::default(), screen);
 
         if let Err(error) = blit {

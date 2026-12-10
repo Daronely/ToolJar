@@ -689,6 +689,12 @@ impl FileHash {
                                 ui.label(RichText::new(truncate_middle(&row.detail, 30)).font(theme::font(11.0, "medium")).color(p.faint))
                                     .on_hover_text(row.detail.as_str());
                             }
+                        })
+                        .response
+                        .on_hover_text(if row.actual.is_empty() {
+                            "No hash was computed".to_string()
+                        } else {
+                            format!("Computed: {}", row.actual)
                         });
                         ui.end_row();
                     }

@@ -4,7 +4,7 @@
 use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
-use egui::{Align, Color32, Key, Layout, Margin, Modifiers, Rect, Response, RichText, Sense, Ui, Vec2};
+use egui::{Align, Color32, Key, Layout, Margin, Modifiers, Rect, RichText, Sense, Ui, Vec2};
 
 use crate::config::AppConfig;
 use crate::icons;
@@ -853,11 +853,4 @@ impl eframe::App for ToolJarApp {
         self.save_config();
         crate::tray::shutdown();
     }
-}
-
-/// Helper used by the tab bar to render a small coloured dot.
-pub fn dot(ui: &mut Ui, color: Color32) -> Response {
-    let (rect, resp) = ui.allocate_exact_size(Vec2::splat(8.0), Sense::hover());
-    ui.painter().circle_filled(rect.center(), 3.5, color);
-    resp
 }

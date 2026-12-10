@@ -145,11 +145,6 @@ pub fn radius() -> u8 {
     *RADIUS.get_or_init(|| RwLock::new(10)).read().expect("theme lock poisoned")
 }
 
-/// Whether UI transitions are animated.
-pub fn animations() -> bool {
-    *ANIMATIONS.get_or_init(|| RwLock::new(true)).read().expect("theme lock poisoned")
-}
-
 /// Build the palette for a preset plus an accent colour.
 pub fn preset_palette(preset: ThemePreset, accent: Color32) -> Palette {
     let (bg, panel, card, card_hover, input, border, text, muted, faint, is_dark) = match preset {

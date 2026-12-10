@@ -120,10 +120,16 @@ impl Tool for GameStorage {
                     let used = disk.used();
                     let fraction = used as f32 / disk.total as f32;
                     ui.horizontal(|ui| {
+                        let label = format!("{} {}", disk.mount, disk.file_system);
                         ui.add_sized(
-                            Vec2::new(90.0, 18.0),
-                            egui::Label::new(RichText::new(&disk.mount).font(font(12.0, "medium")).color(p.text)),
-                        );
+                            Vec2::new(110.0, 18.0),
+                            egui::Label::new(
+                                RichText::new(crate::util::truncate_middle(&label, 16))
+                                    .font(font(12.0, "medium"))
+                                    .color(p.text),
+                            ),
+                        )
+                        .on_hover_text(&disk.name);
                         let bar_width = (ui.available_width() - 160.0).max(40.0);
                         ui::progress_bar_width(ui, fraction, if fraction > 0.9 { p.danger } else { p.accent }, bar_width);
                         ui.add_sized(

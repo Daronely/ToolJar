@@ -27,8 +27,8 @@ pub fn show(ui: &mut Ui, config: &mut AppConfig, changed: &mut bool, toasts: &mu
     let user = crate::util::current_user();
 
     ui::scroll_area(ui, "settings_scroll", |ui| {
-        let width = ui.available_width().min(920.0);
-        ui.allocate_ui_with_layout(Vec2::new(width, 0.0), egui::Layout::top_down(egui::Align::Min), |ui| {
+        ui.vertical_centered(|ui| {
+            ui.set_max_width(920.0);
             ui::page_header(ui, "settings", "Settings", "Personalise ToolJar and manage your data", |_| {});
             ui.add_space(6.0);
 
@@ -191,7 +191,7 @@ pub fn show(ui: &mut Ui, config: &mut AppConfig, changed: &mut bool, toasts: &mu
                 );
                 ui.add_space(4.0);
                 ui.horizontal_wrapped(|ui| {
-                    let mut chip = |ui: &mut Ui, label: &str, value: &mut bool| {
+                    let chip = |ui: &mut Ui, label: &str, value: &mut bool| {
                         let selected = *value;
                         let text = RichText::new(label).color(if selected { p.on_accent } else { p.muted });
                         let resp = ui.add(

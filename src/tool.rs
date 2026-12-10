@@ -185,10 +185,6 @@ impl Toasts {
         before != self.items.len()
     }
 
-    pub fn is_empty(&self) -> bool {
-        self.items.is_empty()
-    }
-
     /// Render the stack in the bottom-right corner.
     pub fn ui(&self, ctx: &egui::Context) {
         if self.items.is_empty() {

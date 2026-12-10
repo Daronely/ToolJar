@@ -358,7 +358,7 @@ impl ColorPicker {
         });
     }
 
-    fn pick_card(&mut self, ui: &mut Ui, ctx: &mut ToolCtx) {
+    fn pick_card(&mut self, ui: &mut Ui, _ctx: &mut ToolCtx) {
         let p = palette();
         ui::card(ui, |ui| {
             ui::card_title(ui, "Pick from screen");

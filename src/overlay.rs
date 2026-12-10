@@ -72,7 +72,7 @@ fn overlay_body(ui: &mut Ui, settings: &mut OverlaySettings, stats: &StatsHandle
     });
     ui.add_space(6.0);
 
-    let mut row = |ui: &mut Ui, icon: &str, label: &str, value: String, color: Color32, fraction: Option<f32>| {
+    let row = |ui: &mut Ui, icon: &str, label: &str, value: String, color: Color32, fraction: Option<f32>| {
         ui.horizontal(|ui| {
             icons::show(ui, icon, 13.0, color);
             ui.add_space(2.0);

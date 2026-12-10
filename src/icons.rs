@@ -45,12 +45,6 @@ pub fn svg(name: &str) -> Option<&'static str> {
     registry().get(name).copied()
 }
 
-/// Every known icon name (used by the icon picker in the plugin editor).
-pub fn names() -> Vec<&'static str> {
-    let mut v: Vec<&'static str> = registry().keys().copied().collect();
-    v.sort_unstable();
-    v
-}
 
 /// Build an [`Image`] for the icon, tinted with `color`.
 pub fn image(name: &str, size: f32, color: Color32) -> Option<Image<'static>> {

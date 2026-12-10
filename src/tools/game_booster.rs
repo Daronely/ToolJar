@@ -28,6 +28,7 @@ pub struct GameBooster {
     selected_plan: Option<String>,
     suspended: Vec<(u32, String)>,
     target: Option<String>,
+    profile_game: Option<String>,
     report: Vec<String>,
     failures: Vec<String>,
 }
@@ -115,6 +116,28 @@ impl Tool for GameBooster {
                             }
                         });
                 });
+                ui.add_space(6.0);
+                ui.horizontal_wrapped(|ui| {
+                    ui.label(RichText::new("Gaming profile").font(font(12.0, "medium")).color(p.muted));
+                    let games = gaming::library(&ctx.config.gaming.games);
+                    let current = self
+                        .profile_game
+                        .as_ref()
+                        .and_then(|id| games.iter().find(|g| &g.id == id))
+                        .map(|g| g.name.clone())
+                        .unwrap_or_else(|| "None".to_string());
+                    egui::ComboBox::from_id_salt("booster_profile")
+                        .selected_text(current)
+                        .width(220.0)
+                        .show_ui(ui, |ui| {
+                            ui.selectable_value(&mut self.profile_game, None, "None");
+                            for game in &games {
+                                if ctx.config.gaming.profiles.iter().any(|p| p.game_id == game.id) {
+                                    ui.selectable_value(&mut self.profile_game, Some(game.id.clone()), &game.name);
+                                }
+                            }
+                        });
+                });
                 ui.add_space(10.0);
                 ui.horizontal_wrapped(|ui| {
                     if ui::primary_button(ui, "Boost now").clicked() {
@@ -142,6 +165,16 @@ impl Tool for GameBooster {
                                 match gaming::set_priority(pid, "High") {
                                     Ok(()) => self.report.push(format!("{target} set to high priority")),
                                     Err(e) => self.failures.push(e),
+                                }
+                                // Apply the saved profile of the selected game.
+                                if let Some(game_id) = self.profile_game.clone() {
+                                    if let Some(profile) =
+                                        ctx.config.gaming.profiles.iter().find(|p| p.game_id == game_id).cloned()
+                                    {
+                                        let report = gaming::apply_profile(&profile, pid);
+                                        self.report.extend(report.applied);
+                                        self.failures.extend(report.failed);
+                                    }
                                 }
                             }
                         }

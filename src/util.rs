@@ -77,11 +77,6 @@ pub fn percent(part: f64, total: f64) -> f32 {
     }
 }
 
-/// Turn a `Result` error into a displayable string.
-pub fn err<E: std::fmt::Display>(e: E) -> String {
-    e.to_string()
-}
-
 /// Name of the account that is signed in to Windows.
 pub fn current_user() -> String {
     for var in ["USERNAME", "USER", "LOGNAME"] {

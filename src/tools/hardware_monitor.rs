@@ -3,7 +3,7 @@
 
 use std::time::{Duration, Instant};
 
-use egui::{RichText, Sense, Ui, Vec2};
+use egui::{Align, Layout, RichText, Sense, Ui, Vec2};
 
 use crate::gaming::{self, GpuInfo};
 use crate::icons;
@@ -192,6 +192,50 @@ impl Tool for HardwareMonitor {
                 Self::sensor_card(ui, ctx);
             }
             ui.add_space(12.0);
+
+            // Network adapters
+            if !snap.nets.is_empty() {
+                ui.add_space(12.0);
+                ui::card(ui, |ui| {
+                    ui::card_title(ui, "Network adapters");
+                    ui.add_space(6.0);
+                    for net in &snap.nets {
+                        ui.horizontal(|ui| {
+                            ui.add_sized(
+                                Vec2::new(180.0, 18.0),
+                                egui::Label::new(
+                                    RichText::new(crate::util::truncate_middle(&net.name, 26))
+                                        .font(font(12.0, "medium"))
+                                        .color(p.text),
+                                ),
+                            );
+                            ui.add_sized(
+                                Vec2::new(100.0, 18.0),
+                                egui::Label::new(
+                                    RichText::new(format_rate(net.rx_rate)).font(font(12.0, "medium")).color(p.muted),
+                                ),
+                            );
+                            ui.add_sized(
+                                Vec2::new(100.0, 18.0),
+                                egui::Label::new(
+                                    RichText::new(format_rate(net.tx_rate)).font(font(12.0, "medium")).color(p.muted),
+                                ),
+                            );
+                            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                                ui.label(
+                                    RichText::new(format!(
+                                        "total {} / {}",
+                                        format_bytes(net.total_rx),
+                                        format_bytes(net.total_tx)
+                                    ))
+                                    .font(font(11.0, "medium"))
+                                    .color(p.faint),
+                                );
+                            });
+                        });
+                    }
+                });
+            }
 
             // CPU history
             ui::card(ui, |ui| {
