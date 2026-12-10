@@ -67,6 +67,8 @@ pub struct Palette {
     pub success: Color32,
     pub warning: Color32,
     pub danger: Color32,
+    /// Colour of a favourite star.
+    pub gold: Color32,
     pub is_dark: bool,
 }
 
@@ -225,6 +227,7 @@ pub fn preset_palette(preset: ThemePreset, accent: Color32) -> Palette {
         success: if is_dark { rgb(0x3dd68c) } else { rgb(0x129a5a) },
         warning: if is_dark { rgb(0xf5a524) } else { rgb(0xc77a06) },
         danger: if is_dark { rgb(0xf2576b) } else { rgb(0xd6304a) },
+        gold: if is_dark { rgb(0xffc83d) } else { rgb(0xe0a100) },
         is_dark,
     }
 }
@@ -343,6 +346,8 @@ pub fn apply(ctx: &egui::Context, settings: &ThemeSettings) {
     };
 
     let v = &mut style.visuals;
+    // Every interactive widget turns the cursor into a pointing hand.
+    v.interact_cursor = Some(egui::CursorIcon::PointingHand);
     v.window_fill = p.panel;
     v.panel_fill = p.bg;
     v.extreme_bg_color = p.input;

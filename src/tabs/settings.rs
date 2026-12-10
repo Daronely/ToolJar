@@ -48,6 +48,7 @@ pub fn show(ui: &mut Ui, config: &mut AppConfig, changed: &mut bool, toasts: &mu
                     let pal = theme::preset_palette(preset, theme::parse_hex(&config.theme.accent, p.accent));
                     let selected = config.theme.preset == preset;
                     let (rect, resp) = ui.allocate_exact_size(Vec2::new(ui.available_width(), 64.0), Sense::click());
+                    let resp = resp.on_hover_cursor(egui::CursorIcon::PointingHand);
                     ui.painter().rect_filled(rect, theme::rounding(theme::radius()), pal.bg);
                     ui.painter().rect_stroke(
                         rect,
@@ -97,6 +98,7 @@ pub fn show(ui: &mut Ui, config: &mut AppConfig, changed: &mut bool, toasts: &mu
                     for (name, value) in ACCENTS {
                         let color = Color32::from_rgb((value >> 16) as u8, ((value >> 8) & 0xff) as u8, (value & 0xff) as u8);
                         let (rect, resp) = ui.allocate_exact_size(Vec2::splat(28.0), Sense::click());
+                        let resp = resp.on_hover_cursor(egui::CursorIcon::PointingHand);
                         ui.painter().rect_filled(rect, theme::rounding(14), color);
                         if current == color {
                             ui.painter().rect_stroke(rect, theme::rounding(14), egui::Stroke::new(2.0_f32, p.text));

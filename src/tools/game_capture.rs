@@ -1,7 +1,8 @@
 //! Screenshot and gameplay recording.
 //!
-//! Screenshots are written as PNG, recordings as GIF. Both are produced
-//! locally with GDI and the bundled encoder; no external tool is needed.
+//! Screenshots are written as PNG and recordings as an MJPEG AVI video. Both
+//! are produced locally with GDI and the encoders that ship with the binary,
+//! so no external tool is needed.
 
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
@@ -104,12 +105,10 @@ impl GameCapture {
             let region = screenshot::virtual_screen()
                 .or_else(screenshot::primary_screen)
                 .ok_or_else(|| "no screen was found".to_string())?;
-            let path = output_dir(true).join(format!("ToolJar-{}.gif", stamp()));
-            let file = std::fs::File::create(&path).map_err(|e| format!("could not create the file: {e}"))?;
-            let mut encoder = image::codecs::gif::GifEncoder::new(std::io::BufWriter::new(file));
-            encoder
-                .set_repeat(image::codecs::gif::Repeat::Infinite)
-                .map_err(|e| e.to_string())?;
+            let width = (region.width as u32 * scale / 100).max(16) & !1;
+            let height = (region.height as u32 * scale / 100).max(16) & !1;
+            let path = output_dir(true).join(format!("ToolJar-{}.avi", stamp()));
+            let mut writer = crate::avi::AviWriter::new(&path, width, height, fps)?;
 
             let interval = Duration::from_millis(1000 / fps as u64);
             let frames = fps * seconds;
@@ -119,11 +118,9 @@ impl GameCapture {
                     break;
                 }
                 let image = screenshot::capture(region)?;
-                let target_width = (image.width() * scale / 100).max(16);
-                let target_height = (image.height() * scale / 100).max(16);
-                let small = image::imageops::resize(&image, target_width, target_height, image::imageops::FilterType::Triangle);
-                let frame = image::Frame::from_parts(small, 0, 0, image::Delay::from_numer_denom_ms(1000 / fps, 1));
-                encoder.encode_frame(frame).map_err(|e| format!("could not encode a frame: {e}"))?;
+                let small = image::imageops::resize(&image, width, height, image::imageops::FilterType::Triangle);
+                let jpeg = crate::avi::encode_jpeg(&small, 80)?;
+                writer.write_frame(&jpeg).map_err(|e| format!("could not write a frame: {e}"))?;
                 progress.store(index as usize + 1, Ordering::Relaxed);
 
                 next += interval;
@@ -134,7 +131,7 @@ impl GameCapture {
                     next = now;
                 }
             }
-            drop(encoder);
+            writer.finish().map_err(|e| format!("could not finish the video: {e}"))?;
             Ok(path)
         });
     }
@@ -277,7 +274,7 @@ impl GameCapture {
             });
             ui.add_space(6.0);
             ui.label(
-                RichText::new("Records the screen to a GIF. Lower the resolution and frame rate for smaller files.")
+                RichText::new("Records the screen to an MJPEG AVI video. Lower the resolution and frame rate for smaller files.")
                     .font(font(12.0, "medium"))
                     .color(p.muted),
             );

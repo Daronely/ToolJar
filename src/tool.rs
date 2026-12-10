@@ -119,6 +119,8 @@ pub struct Nav {
     pub open_tool: Option<String>,
     /// Tab to switch to.
     pub open_tab: Option<Tab>,
+    /// Leave the application completely.
+    pub quit: bool,
 }
 
 /// Everything a tool may need from the application shell.

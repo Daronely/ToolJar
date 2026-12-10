@@ -8,6 +8,21 @@ use egui::{Align, Color32, Layout, Margin, Pos2, Rect, Response, RichText, Sense
 use crate::icons;
 use crate::theme::{self, mix, palette};
 
+thread_local! {
+    /// Minimum height the next card should take. Grids set this so every card
+    /// in a row ends up the same height.
+    static MIN_HEIGHT: std::cell::Cell<f32> = const { std::cell::Cell::new(0.0) };
+}
+
+/// Ask the cards drawn next to grow to `height` pixels.
+pub fn set_min_height(height: f32) {
+    MIN_HEIGHT.with(|cell| cell.set(height.max(0.0)));
+}
+
+fn min_height() -> f32 {
+    MIN_HEIGHT.with(|cell| cell.get())
+}
+
 /// Rounded card container.
 ///
 /// The card always fills the width it is given. Without that, a card in a grid
@@ -15,6 +30,7 @@ use crate::theme::{self, mix, palette};
 pub fn card<R>(ui: &mut Ui, add: impl FnOnce(&mut Ui) -> R) -> R {
     let p = palette();
     let width = ui.available_width();
+    let height = min_height();
     let response = egui::Frame::none()
         .fill(p.card)
         .stroke(Stroke::new(1.0_f32, p.border))
@@ -22,6 +38,9 @@ pub fn card<R>(ui: &mut Ui, add: impl FnOnce(&mut Ui) -> R) -> R {
         .inner_margin(Margin::same(14.0))
         .show(ui, |ui| {
             ui.set_min_width((width - 28.0).max(40.0));
+            if height > 0.0 {
+                ui.set_min_height((height - 28.0).max(24.0));
+            }
             add(ui)
         });
     response.inner
@@ -31,6 +50,7 @@ pub fn card<R>(ui: &mut Ui, add: impl FnOnce(&mut Ui) -> R) -> R {
 pub fn card_response<R>(ui: &mut Ui, add: impl FnOnce(&mut Ui) -> R) -> Response {
     let p = palette();
     let width = ui.available_width();
+    let height = min_height();
     egui::Frame::none()
         .fill(p.card)
         .stroke(Stroke::new(1.0_f32, p.border))
@@ -38,6 +58,9 @@ pub fn card_response<R>(ui: &mut Ui, add: impl FnOnce(&mut Ui) -> R) -> Response
         .inner_margin(Margin::same(14.0))
         .show(ui, |ui| {
             ui.set_min_width((width - 28.0).max(40.0));
+            if height > 0.0 {
+                ui.set_min_height((height - 28.0).max(24.0));
+            }
             add(ui)
         })
         .response
@@ -68,27 +91,47 @@ pub fn section_label(ui: &mut Ui, text: &str) {
 /// Split the available width into `count` equal columns.
 ///
 /// `add` is called once per column with the column index. Unlike
-/// [`egui::Ui::columns`] the columns keep exactly the same width and never
-/// overflow the content area.
+/// [`egui::Ui::columns`] the columns keep exactly the same width, never
+/// overflow the content area and grow to the height of the tallest column, so
+/// two panels side by side always look symmetrical.
 pub fn split_columns(ui: &mut Ui, count: usize, mut add: impl FnMut(&mut Ui, usize)) {
     let gap = 10.0;
     let total = ui.available_width();
     let width = ((total - gap * (count as f32 - 1.0)) / count as f32).max(40.0);
+    let key = ui.id().with("split_columns");
+    let previous: f32 = ui.ctx().data(|d| d.get_temp::<f32>(key)).unwrap_or(0.0);
+
+    let mut tallest = 0.0f32;
+    let spacing = ui.spacing().item_spacing;
     ui.horizontal_top(|ui| {
         ui.spacing_mut().item_spacing.x = 0.0;
         for index in 0..count {
             if index > 0 {
                 ui.add_space(gap);
             }
-            ui.allocate_ui_with_layout(Vec2::new(width, 0.0), Layout::top_down(Align::Min), |ui| add(ui, index));
+            let used = ui
+                .allocate_ui_with_layout(Vec2::new(width, 0.0), Layout::top_down(Align::Min), |ui| {
+                    ui.spacing_mut().item_spacing = spacing;
+                    set_min_height(previous);
+                    add(ui, index);
+                    set_min_height(0.0);
+                    ui.min_rect().height()
+                })
+                .inner;
+            tallest = tallest.max(used);
         }
     });
+    ui.ctx().data_mut(|d| d.insert_temp(key, tallest));
 }
 
 /// Tool page header: title, description and an optional right side slot.
+///
+/// On narrow windows the buttons drop below the title instead of overlapping
+/// it.
 pub fn page_header(ui: &mut Ui, icon: &str, title: &str, description: &str, right: impl FnOnce(&mut Ui)) {
     let p = palette();
-    ui.horizontal(|ui| {
+    let wide = ui.available_width() > 540.0;
+    let draw_title = |ui: &mut Ui| {
         let (rect, _) = ui.allocate_exact_size(Vec2::splat(34.0), Sense::hover());
         ui.painter().rect_filled(rect, crate::theme::rounding(theme::radius()), p.accent_softest());
         icons::paint_at(ui, rect.shrink(8.0), icon, p.accent);
@@ -97,8 +140,17 @@ pub fn page_header(ui: &mut Ui, icon: &str, title: &str, description: &str, righ
             ui.label(RichText::new(title).font(theme::font(18.0, "semibold")).color(p.text));
             ui.label(RichText::new(description).font(theme::font(12.0, "medium")).color(p.muted));
         });
-        ui.with_layout(Layout::right_to_left(Align::Center), |ui| right(ui));
-    });
+    };
+    if wide {
+        ui.horizontal(|ui| {
+            draw_title(ui);
+            ui.with_layout(Layout::right_to_left(Align::Center), |ui| right(ui));
+        });
+    } else {
+        ui.horizontal(|ui| draw_title(ui));
+        ui.add_space(6.0);
+        ui.horizontal(|ui| right(ui));
+    }
     ui.add_space(10.0);
 }
 
@@ -125,7 +177,7 @@ pub fn primary_button_icon(ui: &mut Ui, icon: &str, label: &str) -> Response {
     let text = label.to_string();
     let id = egui::Id::new(("primary_btn", label));
     let (_, space) = ui.allocate_space(size);
-    let resp = ui.interact(space, id, Sense::click());
+    let resp = ui.interact(space, id, Sense::click()).on_hover_cursor(egui::CursorIcon::PointingHand);
     let rect = resp.rect;
     let fill = if resp.is_pointer_button_down_on() {
         mix(p.accent, Color32::BLACK, 0.15)
@@ -169,6 +221,12 @@ pub fn danger_button(ui: &mut Ui, label: &str) -> Response {
 
 /// Square icon button with a tooltip.
 pub fn icon_button(ui: &mut Ui, icon: &str, tooltip: &str) -> Response {
+    icon_button_colored(ui, icon, tooltip, None)
+}
+
+/// Square icon button that keeps a fixed icon colour, for example the gold
+/// star of a favourite.
+pub fn icon_button_colored(ui: &mut Ui, icon: &str, tooltip: &str, tint: Option<Color32>) -> Response {
     let p = palette();
     let (rect, resp) = ui.allocate_exact_size(Vec2::splat(28.0), Sense::click());
     let active = resp.is_pointer_button_down_on();
@@ -182,8 +240,9 @@ pub fn icon_button(ui: &mut Ui, icon: &str, tooltip: &str) -> Response {
     if bg != Color32::TRANSPARENT {
         ui.painter().rect_filled(rect, crate::theme::rounding(theme::radius()), bg);
     }
-    let color = if resp.hovered() { p.text } else { p.muted };
+    let color = tint.unwrap_or(if resp.hovered() { p.text } else { p.muted });
     icons::paint_at(ui, rect.shrink(6.0), icon, color);
+    let resp = resp.on_hover_cursor(egui::CursorIcon::PointingHand);
     if tooltip.is_empty() {
         resp
     } else {
@@ -209,7 +268,9 @@ pub fn kv_row(ui: &mut Ui, key: &str, value: &str) {
     ui.horizontal(|ui| {
         ui.label(RichText::new(key).color(p.muted));
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-            ui.label(RichText::new(value).color(p.text));
+            // A long value is cut with an ellipsis instead of pushing the row
+            // out of the panel.
+            ui.add(egui::Label::new(RichText::new(value).color(p.text)).truncate());
         });
     });
 }
@@ -220,7 +281,7 @@ pub fn kv_row_mono(ui: &mut Ui, key: &str, value: &str) {
     ui.horizontal(|ui| {
         ui.label(RichText::new(key).color(p.muted));
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-            ui.label(RichText::new(value).font(theme::mono(12.0)).color(p.text));
+            ui.add(egui::Label::new(RichText::new(value).font(theme::mono(12.0)).color(p.text)).truncate());
         });
     });
 }
@@ -294,6 +355,7 @@ pub fn switch(ui: &mut Ui, on: &mut bool) -> Response {
         *on = !*on;
         resp.mark_changed();
     }
+    resp = resp.on_hover_cursor(egui::CursorIcon::PointingHand);
     let t = ui.ctx().animate_bool(resp.id, *on);
     let bg = mix(p.input, p.accent, t);
     ui.painter().rect_filled(rect, crate::theme::rounding(10), bg);

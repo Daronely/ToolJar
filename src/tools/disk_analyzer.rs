@@ -255,6 +255,7 @@ fn bar_row(ui: &mut Ui, label: &str, value: u64, max: u64, color: Color32, right
     let width = ui.available_width().max(120.0);
     let height = 24.0;
     let (rect, response) = ui.allocate_exact_size(Vec2::new(width, height), Sense::click());
+    let response = response.on_hover_cursor(egui::CursorIcon::PointingHand);
     let bar_max = (width - 150.0).max(40.0);
     let fraction = if max == 0 { 0.0 } else { (value as f64 / max as f64).clamp(0.0, 1.0) as f32 };
     let bar = Rect::from_min_size(rect.min, Vec2::new(bar_max * fraction, height));

@@ -171,6 +171,38 @@ pub fn run_elevated(_args: &[String]) -> Result<u32, String> {
     Err("elevation is only supported on Windows".to_string())
 }
 
+/// Start a second, elevated copy of ToolJar without waiting for it.
+#[cfg(windows)]
+pub fn spawn_elevated(args: &[String]) -> Result<(), String> {
+    use windows::core::PCWSTR;
+    use windows::Win32::UI::Shell::{ShellExecuteExW, SHELLEXECUTEINFOW};
+    use windows::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
+
+    let exe = std::env::current_exe().map_err(|e| e.to_string())?;
+    let exe_w: Vec<u16> = exe.to_string_lossy().encode_utf16().chain(std::iter::once(0)).collect();
+    let params = args.join(" ");
+    let params_w: Vec<u16> = params.encode_utf16().chain(std::iter::once(0)).collect();
+    let verb: Vec<u16> = "runas".encode_utf16().chain(std::iter::once(0)).collect();
+
+    unsafe {
+        let mut info = SHELLEXECUTEINFOW {
+            cbSize: std::mem::size_of::<SHELLEXECUTEINFOW>() as u32,
+            lpVerb: PCWSTR(verb.as_ptr()),
+            lpFile: PCWSTR(exe_w.as_ptr()),
+            lpParameters: PCWSTR(params_w.as_ptr()),
+            nShow: SW_SHOWNORMAL.0 as i32,
+            ..Default::default()
+        };
+        ShellExecuteExW(&mut info).map_err(|e| format!("elevation was refused or failed: {e}"))?;
+    }
+    Ok(())
+}
+
+#[cfg(not(windows))]
+pub fn spawn_elevated(_args: &[String]) -> Result<(), String> {
+    Err("elevation is only supported on Windows".to_string())
+}
+
 /// Apply a DNS configuration. `guids` selects adapters, empty means every
 /// connected adapter. The call transparently elevates when needed.
 pub fn apply_servers(primary: &str, secondary: &str, guids: &[String]) -> Result<String, String> {

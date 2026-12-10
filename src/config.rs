@@ -151,6 +151,54 @@ impl Default for GameProfile {
     }
 }
 
+/// Where the floating frame rate counter sits on the screen.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum OverlayCorner {
+    TopLeft,
+    #[default]
+    TopRight,
+    BottomLeft,
+    BottomRight,
+    TopCenter,
+}
+
+impl OverlayCorner {
+    pub const ALL: [OverlayCorner; 5] = [
+        OverlayCorner::TopLeft,
+        OverlayCorner::TopRight,
+        OverlayCorner::BottomLeft,
+        OverlayCorner::BottomRight,
+        OverlayCorner::TopCenter,
+    ];
+
+    pub fn name(self) -> &'static str {
+        match self {
+            OverlayCorner::TopLeft => "Top left",
+            OverlayCorner::TopRight => "Top right",
+            OverlayCorner::BottomLeft => "Bottom left",
+            OverlayCorner::BottomRight => "Bottom right",
+            OverlayCorner::TopCenter => "Top centre",
+        }
+    }
+}
+
+/// The always-on-top frame rate counter.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(default)]
+pub struct FpsOverlaySettings {
+    pub enabled: bool,
+    pub corner: OverlayCorner,
+    pub show_frame_time: bool,
+    pub show_target: bool,
+}
+
+impl Default for FpsOverlaySettings {
+    fn default() -> Self {
+        Self { enabled: false, corner: OverlayCorner::TopRight, show_frame_time: true, show_target: true }
+    }
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(default)]
 pub struct GamingSettings {
@@ -188,6 +236,7 @@ pub struct AppConfig {
     pub last_tool: Option<String>,
     pub dns: DnsSettings,
     pub overlay: OverlaySettings,
+    pub fps: FpsOverlaySettings,
     pub gaming: GamingSettings,
     /// Show a confirmation before destructive actions.
     pub confirm_destructive: bool,
@@ -219,6 +268,7 @@ impl Default for AppConfig {
             last_tool: None,
             dns: DnsSettings::default(),
             overlay: OverlaySettings::default(),
+            fps: FpsOverlaySettings::default(),
             gaming: GamingSettings::default(),
             confirm_destructive: true,
             clipboard_history: true,

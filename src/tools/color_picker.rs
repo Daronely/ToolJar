@@ -580,6 +580,7 @@ impl ColorPicker {
                     ui.label(RichText::new(name).color(p.muted));
                     ui.add_space(6.0);
                     let (base, base_response) = ui.allocate_exact_size(Vec2::new(34.0, 26.0), Sense::click());
+                    let base_response = base_response.on_hover_cursor(egui::CursorIcon::PointingHand);
                     Self::swatch(ui, base, self.color);
                     if base_response.clicked() {
                         picked = Some(self.color);
@@ -588,6 +589,7 @@ impl ColorPicker {
                     for offset in offsets.iter() {
                         let color = from_hsl(hue + offset, saturation, lightness);
                         let (rect, response) = ui.allocate_exact_size(Vec2::new(34.0, 26.0), Sense::click());
+                        let response = response.on_hover_cursor(egui::CursorIcon::PointingHand);
                         Self::swatch(ui, rect, color);
                         if response.clicked() {
                             picked = Some(color);
@@ -640,6 +642,7 @@ impl ColorPicker {
             ui.horizontal_wrapped(|ui| {
                 for (index, color) in self.palette.iter().enumerate() {
                     let (rect, response) = ui.allocate_exact_size(Vec2::new(34.0, 26.0), Sense::click());
+                    let response = response.on_hover_cursor(egui::CursorIcon::PointingHand);
                     Self::swatch(ui, rect, *color);
                     if response.clicked() {
                         chosen = Some(*color);

@@ -101,6 +101,20 @@ gh release view v0.3.0               # check that the assets were published
    OpenHardwareMonitor, ACPI thermal zones and `Win32_TemperatureProbe`, keeps
    only plausible values (5..125 °C) and reports which sensor answered.
 6. **Layout fixes** that affect every tool (see section 5).
+7. **Game capture** records an MJPEG AVI video (`src/avi.rs` writes the RIFF
+   container by hand, the frames are JPEG encoded with the `image` crate).
+8. **Frame rate**: `src/fps.rs` opens an Event Tracing session
+   (`Microsoft-Windows-DXGI`, event id 42 = `Present_Start`) and counts the
+   presents of the selected process. It needs administrator rights; without
+   them the tools fall back to the frame rate of the ToolJar window.
+   `src/fps_overlay.rs` is the always-on-top counter that can sit in any
+   screen corner.
+9. **Cursor**: `theme::apply` sets `visuals.interact_cursor` to
+   `PointingHand`, so every egui widget shows a hand. Hand written click
+   areas (`ui.interact`, `allocate_exact_size` with `Sense::click()`) need an
+   explicit `.on_hover_cursor(egui::CursorIcon::PointingHand)`.
+10. **Favourites** use the gold colour from the palette, both in the sidebar
+   and on the star button of the tool header.
 
 ## 5. Layout rules - read before touching UI code
 
@@ -114,6 +128,12 @@ reintroduce.
   `item_spacing.x` while placing columns. Otherwise the default item spacing is
   added on top of the explicit gap and every row overflows the content area by
   a few pixels.
+- `responsive_grid` and `ui::split_columns` give every cell of a row the same
+  width *and* the same height. The height comes from the previous frame
+  (`ui::set_min_height` around the cell), which is why cards in a row line up
+  even when their content differs. They also restore `item_spacing` inside
+  each cell: zeroing it on the row propagates into the cards and glues the
+  buttons together.
 - Never call `ui::progress_bar` inside a horizontal row that has more widgets
   after it: it consumes the whole remaining width and pushes the next widget
   outside the panel, which makes the whole card (and the scroll area) grow.

@@ -473,6 +473,7 @@ impl Tool for ServiceManager {
                 ui.spacing_mut().item_spacing.x = 0.0;
                 for col in &cols {
                     let (rect, response) = ui.allocate_exact_size(Vec2::new(col.width, 20.0), Sense::click());
+                    let response = response.on_hover_cursor(egui::CursorIcon::PointingHand);
                     let active = sort_key == col.key;
                     let color = if active { p.text } else { p.muted };
                     let galley = ui
@@ -519,6 +520,7 @@ impl Tool for ServiceManager {
                         };
                         let is_selected = selected.as_deref() == Some(row.name.as_str());
                         let (rect, response) = ui.allocate_exact_size(Vec2::new(table_width, ROW_H), Sense::click());
+                        let response = response.on_hover_cursor(egui::CursorIcon::PointingHand);
                         if is_selected {
                             ui.painter().rect_filled(rect, theme::rounding(4), p.accent_soft());
                         } else if response.hovered() {

@@ -3,8 +3,11 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod app;
+mod avi;
 mod config;
 mod dns;
+mod fps;
+mod fps_overlay;
 mod gaming;
 mod hwmon;
 mod icmp;

@@ -283,7 +283,7 @@ fn quick_access(ui: &mut Ui, ctx: &mut ToolCtx, registry: &Registry, customize_o
                 });
             });
         })
-        .interact(Sense::click());
+        .interact(Sense::click()).on_hover_cursor(egui::CursorIcon::PointingHand);
         if resp.clicked() {
             open = Some(info.id.to_string());
         }
@@ -445,9 +445,10 @@ fn customize_window(egui_ctx: &egui::Context, ctx: &mut ToolCtx, registry: &Regi
 
 /// Lay out `count` items in as many columns as the width allows.
 ///
-/// The row spacing is zeroed while the columns are placed, otherwise the
-/// default item spacing is added on top of the gap and the row overflows the
-/// content area by a few pixels.
+/// Every item gets the same width, and the items of a row grow to the height
+/// of the tallest one so the tiles look symmetric. The row spacing is zeroed
+/// while the columns are placed, otherwise the default item spacing is added
+/// on top of the gap and the row overflows the content area.
 pub fn responsive_grid(ui: &mut Ui, min_width: f32, count: usize, mut add: impl FnMut(&mut Ui, usize)) {
     if count == 0 {
         return;
@@ -456,25 +457,45 @@ pub fn responsive_grid(ui: &mut Ui, min_width: f32, count: usize, mut add: impl 
     let cols = ((total / min_width).floor() as usize).clamp(1, count);
     let gap = 10.0;
     let width = ((total - gap * (cols as f32 - 1.0)) / cols as f32).max(40.0);
+    let rows = count.div_ceil(cols);
+
+    let key = ui.id().with("responsive_grid");
+    let previous: Vec<f32> = ui.ctx().data(|d| d.get_temp::<Vec<f32>>(key)).unwrap_or_default();
+    let mut heights: Vec<f32> = Vec::with_capacity(rows);
+
+    let spacing = ui.spacing().item_spacing;
     let mut index = 0;
+    let mut row = 0;
     while index < count {
+        let row_height = previous.get(row).copied().unwrap_or(0.0);
+        let mut tallest = 0.0f32;
         ui.horizontal_top(|ui| {
             ui.spacing_mut().item_spacing.x = 0.0;
             for column in 0..cols {
                 if index >= count {
                     break;
                 }
-                ui.allocate_ui_with_layout(Vec2::new(width, 0.0), Layout::top_down(Align::Min), |ui| {
-                    add(ui, index);
-                });
+                let used = ui
+                    .allocate_ui_with_layout(Vec2::new(width, 0.0), Layout::top_down(Align::Min), |ui| {
+                        ui.spacing_mut().item_spacing = spacing;
+                        ui::set_min_height(row_height);
+                        add(ui, index);
+                        ui::set_min_height(0.0);
+                        ui.min_rect().height()
+                    })
+                    .inner;
+                tallest = tallest.max(used);
                 if column + 1 < cols {
                     ui.add_space(gap);
                 }
                 index += 1;
             }
         });
+        heights.push(tallest);
         ui.add_space(gap);
+        row += 1;
     }
+    ui.ctx().data_mut(|d| d.insert_temp(key, heights));
 }
 
 use chrono::Timelike;

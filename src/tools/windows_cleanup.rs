@@ -569,6 +569,7 @@ fn draw_category(
         ui.horizontal(|ui| {
             let checkbox_rect = Rect::from_min_size(ui.cursor().min + Vec2::new(2.0, 4.0), Vec2::splat(16.0));
             let response = ui.interact(checkbox_rect, egui::Id::new(("cleanup-cat", index)), Sense::click());
+            let response = response.on_hover_cursor(egui::CursorIcon::PointingHand);
             draw_checkbox(ui, checkbox_rect, all_selected, !all_selected && !none_selected);
             ui.add_space(24.0);
 

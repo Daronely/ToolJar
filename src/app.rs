@@ -245,6 +245,7 @@ impl ToolJarApp {
 
                 // Search trigger
                 let (rect, resp) = ui.allocate_exact_size(Vec2::new(search_width, 28.0), Sense::click());
+                let resp = resp.on_hover_cursor(egui::CursorIcon::PointingHand);
                 let bg = if resp.hovered() { p.card_hover } else { p.input };
                 ui.painter().rect_filled(rect, theme::rounding(theme::radius()), bg);
                 ui.painter()
@@ -306,6 +307,7 @@ impl ToolJarApp {
         };
         let width = if show_label { text_width + 44.0 } else { 38.0 };
         let (rect, resp) = ui.allocate_exact_size(Vec2::new(width, 32.0), Sense::click());
+        let resp = resp.on_hover_cursor(egui::CursorIcon::PointingHand);
         let active = self.tab == tab;
         let t = ui.ctx().animate_bool(resp.id, active);
         let hovered = resp.hovered();
@@ -367,6 +369,7 @@ impl ToolJarApp {
             let active = self.tool_index == Some(index);
             let height = 34.0;
             let (rect, resp) = ui.allocate_exact_size(Vec2::new(ui.available_width(), height), Sense::click());
+            let resp = resp.on_hover_cursor(egui::CursorIcon::PointingHand);
             let hovered = resp.hovered();
             let bg = if active {
                 p.accent_soft()
@@ -403,7 +406,7 @@ impl ToolJarApp {
                 if star {
                     let star_rect =
                         Rect::from_min_size(egui::pos2(rect.right() - 24.0, rect.center().y - 7.0), Vec2::splat(14.0));
-                    icons::paint_at(ui, star_rect, "star", p.warning);
+                    icons::paint_at(ui, star_rect, "star", p.gold);
                 }
             }
             let resp = if collapsed { resp.on_hover_text(info.name) } else { resp };
@@ -421,18 +424,28 @@ impl ToolJarApp {
     // ---------------------------------------------------------------- content
 
     fn tool_header(&mut self, ui: &mut Ui, index: usize) {
+        let p = palette();
         let info = self.registry.entries()[index].info;
         let favorite = self.config.is_favorite(info.id);
         let pinned = self.config.quick_access.iter().any(|id| id == info.id);
 
         ui::page_header(ui, info.icon, info.name, info.description, |ui| {
-            let pin_resp = ui::icon_button(ui, "pin", if pinned { "Remove from dashboard" } else { "Pin to dashboard" });
+            let pin_resp = ui::icon_button_colored(
+                ui,
+                "pin",
+                if pinned { "Remove from dashboard" } else { "Pin to dashboard" },
+                if pinned { Some(p.accent) } else { None },
+            );
             if pin_resp.clicked() {
                 self.config.toggle_quick_access(info.id);
                 self.mark_dirty();
             }
-            let star_resp =
-                ui::icon_button(ui, "star", if favorite { "Remove from favorites" } else { "Add to favorites" });
+            let star_resp = ui::icon_button_colored(
+                ui,
+                "star",
+                if favorite { "Remove from favorites" } else { "Add to favorites" },
+                if favorite { Some(p.gold) } else { None },
+            );
             if star_resp.clicked() {
                 self.config.toggle_favorite(info.id);
                 self.mark_dirty();
@@ -528,6 +541,7 @@ impl ToolJarApp {
                         let color = if active { p.on_accent } else { p.muted };
                         let galley = ui.painter().layout_no_wrap(info.name.to_string(), font(12.0, "semibold"), color);
                         let (rect, resp) = ui.allocate_exact_size(Vec2::new(galley.size().x + 40.0, 28.0), Sense::click());
+                        let resp = resp.on_hover_cursor(egui::CursorIcon::PointingHand);
                         let bg = if active { p.accent } else { p.card };
                         ui.painter().rect_filled(rect, theme::rounding(14), bg);
                         icons::paint_at(
@@ -562,6 +576,9 @@ impl ToolJarApp {
         }
         if let Some(tab) = nav.open_tab {
             self.open_tab(tab);
+        }
+        if nav.quit {
+            self.quitting = true;
         }
     }
 
@@ -733,7 +750,7 @@ impl ToolJarApp {
                             });
                         })
                         .response
-                        .interact(Sense::click());
+                        .interact(Sense::click()).on_hover_cursor(egui::CursorIcon::PointingHand);
                     if resp.clicked() {
                         open = Some(id.clone());
                         close = true;
@@ -791,6 +808,7 @@ impl ToolJarApp {
 
 impl eframe::App for ToolJarApp {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+        crate::fps::tick();
         if self.theme_dirty {
             theme::apply(ctx, &self.config.theme);
             self.theme_dirty = false;
@@ -829,6 +847,9 @@ impl eframe::App for ToolJarApp {
 
         if self.overlay_open {
             crate::overlay::show(ctx, &mut self.config.overlay, &self.stats);
+        }
+        if self.config.fps.enabled {
+            crate::fps_overlay::show(ctx, &self.config.fps);
         }
 
         // Refresh the shell regularly so the status bar stays live.

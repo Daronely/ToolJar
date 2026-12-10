@@ -338,6 +338,7 @@ impl DnsChanger {
                     let button_rect = egui::Rect::from_min_size(egui::pos2(x, rect.center().y - 14.0), egui::vec2(28.0, 28.0));
                     x -= 30.0;
                     let response = ui.interact(button_rect, egui::Id::new((profile.id.as_str(), icon)), egui::Sense::click());
+                    let response = response.on_hover_cursor(egui::CursorIcon::PointingHand);
                     if response.hovered() {
                         ui.painter().rect_filled(button_rect, crate::theme::rounding(6), p.card_hover);
                     }

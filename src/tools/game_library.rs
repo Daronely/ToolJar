@@ -448,6 +448,7 @@ impl GameLibrary {
             for game in games {
                 let active = self.selected.as_ref() == Some(&game.id);
                 let (rect, resp) = ui.allocate_exact_size(Vec2::new(ui.available_width(), 44.0), Sense::click());
+                let resp = resp.on_hover_cursor(egui::CursorIcon::PointingHand);
                 if active {
                     ui.painter().rect_filled(rect, crate::theme::rounding(0), p.accent_soft());
                 } else if resp.hovered() {

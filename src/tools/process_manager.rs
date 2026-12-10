@@ -964,6 +964,7 @@ fn draw_header(ui: &mut Ui, cols: &[Col], sort: &mut SortState) {
     let font = theme::font(11.0, "semibold");
     for col in cols {
         let (rect, response) = ui.allocate_exact_size(Vec2::new(col.width, 20.0), Sense::click());
+        let response = response.on_hover_cursor(egui::CursorIcon::PointingHand);
         let active = sort.key == col.key;
         let color = if active { p.text } else { p.muted };
         let galley = ui.painter().layout_no_wrap(col.title.to_uppercase(), font.clone(), color);
@@ -1006,6 +1007,7 @@ fn draw_row(
 ) -> egui::Response {
     let p = palette();
     let (rect, response) = ui.allocate_exact_size(Vec2::new(width, ROW_H), Sense::click());
+    let response = response.on_hover_cursor(egui::CursorIcon::PointingHand);
     if selected {
         ui.painter().rect_filled(rect, theme::rounding(4), p.accent_soft());
     } else if response.hovered() {
