@@ -129,7 +129,12 @@ fn analyse(re: &Regex, text: &str) -> Analysis {
             .iter()
             .enumerate()
             .filter_map(|(index, name)| {
-                name.map(|name| (name.to_string(), caps.get(index).map(|m| m.as_str().to_string())))
+                name.map(|name| {
+                    (
+                        name.to_string(),
+                        caps.get(index).map(|m| m.as_str().to_string()),
+                    )
+                })
             })
             .collect();
         matches.push(MatchInfo {
@@ -204,7 +209,9 @@ impl RegexTester {
                 let analysis = analyse(&re, &self.text);
                 self.truncated = analysis.truncated;
                 self.matches = analysis.matches;
-                self.replaced = re.replace_all(&self.text, self.replacement.as_str()).to_string();
+                self.replaced = re
+                    .replace_all(&self.text, self.replacement.as_str())
+                    .to_string();
             }
             Err(err) => {
                 self.error = Some(err);
@@ -216,14 +223,22 @@ impl RegexTester {
     }
 
     fn flag_toggle(ui: &mut Ui, on: bool, letter: &str, tooltip: &str) -> bool {
-        ui.selectable_label(on, letter).on_hover_text(tooltip).clicked()
+        ui.selectable_label(on, letter)
+            .on_hover_text(tooltip)
+            .clicked()
     }
 }
 
 impl Tool for RegexTester {
     fn info(&self) -> ToolInfo {
-        ToolInfo::new("regex-tester", "Regex Tester", "Test regular expressions with live matches", "asterisk", Tab::Developer)
-            .with_keywords(&["regex", "pattern", "match", "replace"])
+        ToolInfo::new(
+            "regex-tester",
+            "Regex Tester",
+            "Test regular expressions with live matches",
+            "asterisk",
+            Tab::Developer,
+        )
+        .with_keywords(&["regex", "pattern", "match", "replace"])
     }
 
     fn ui(&mut self, ui: &mut Ui, ctx: &mut ToolCtx) {
@@ -240,7 +255,10 @@ impl Tool for RegexTester {
                         .width(170.0)
                         .show_ui(ui, |ui| {
                             for (index, entry) in LIBRARY.iter().enumerate() {
-                                if ui.selectable_value(&mut self.library, index, entry.name).clicked() {
+                                if ui
+                                    .selectable_value(&mut self.library, index, entry.name)
+                                    .clicked()
+                                {
                                     self.pattern = entry.pattern.to_string();
                                     self.text = entry.sample.to_string();
                                     self.replacement.clear();
@@ -268,7 +286,12 @@ impl Tool for RegexTester {
                 if Self::flag_toggle(ui, flags.i, "i", "Case insensitive") {
                     flags.i = !flags.i;
                 }
-                if Self::flag_toggle(ui, flags.m, "m", "Multi line: ^ and $ match at line boundaries") {
+                if Self::flag_toggle(
+                    ui,
+                    flags.m,
+                    "m",
+                    "Multi line: ^ and $ match at line boundaries",
+                ) {
                     flags.m = !flags.m;
                 }
                 if Self::flag_toggle(ui, flags.s, "s", "Dot matches new line") {
@@ -310,7 +333,11 @@ impl Tool for RegexTester {
                         ui.horizontal(|ui| {
                             crate::icons::show(ui, "alert-circle", 15.0, p.danger);
                             ui.add_space(4.0);
-                            ui.label(RichText::new("The pattern does not compile").font(theme::font(12.0, "semibold")).color(p.danger));
+                            ui.label(
+                                RichText::new("The pattern does not compile")
+                                    .font(theme::font(12.0, "semibold"))
+                                    .color(p.danger),
+                            );
                         });
                         ui.label(RichText::new(err).font(theme::mono(12.0)).color(p.text));
                     });
@@ -323,62 +350,87 @@ impl Tool for RegexTester {
         let height = (ui.available_height() - 30.0).max(200.0);
 
         if wide {
-            ui.columns(2, |cols| {
-                let left = &mut cols[0];
-                ui::card(left, |ui| {
-                    ui.horizontal(|ui| {
-                        ui::card_title(ui, "Test text");
-                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                            ui::badge(ui, &format!("{} bytes", self.text.len()), p.muted);
-                        });
-                    });
-                    ui.add_space(4.0);
-                    if ui::code_editor(ui, "rx_text", &mut self.text, height * 0.5).changed() {
-                        changed = true;
-                    }
-                    ui.add_space(8.0);
-                    ui::card_title(ui, "Replacement");
-                    ui.label(
-                        RichText::new("Use $1, ${name} or $$ in the replacement string.")
-                            .font(theme::font(12.0, "medium"))
-                            .color(p.muted),
-                    );
-                    let before = self.replacement.clone();
-                    ui.add(
-                        egui::TextEdit::singleline(&mut self.replacement)
-                            .font(theme::mono(13.0))
-                            .hint_text("replacement")
-                            .desired_width(ui.available_width()),
-                    );
-                    if self.replacement != before {
-                        changed = true;
-                    }
-                    ui.add_space(6.0);
-                    ui.horizontal(|ui| {
-                        ui::card_title(ui, "Replace preview");
-                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                            if ui::secondary_button(ui, "Copy").clicked() {
-                                if self.replaced.is_empty() {
-                                    ctx.toasts.warning("There is nothing to copy");
-                                } else {
-                                    ui::copy_text(ui, self.replaced.clone());
-                                    ctx.toasts.success("Copied the replaced text");
-                                }
-                            }
-                        });
-                    });
-                    let mut view = head(
-                        &self.replaced,
-                        HIGHLIGHT_LIMIT,
-                        "\n... shortened for display, the copy button keeps the whole text ...",
-                    );
-                    ui::code_editor(ui, "rx_replaced", &mut view, height * 0.3);
-                });
+            ui::split_columns(ui, 2, |column, index| match index {
+                0 => {
+                    ui::card(column, |ui| {
+                        ui.horizontal(|ui| {
+                            ui::card_title(ui, "Test text");
 
-                let right = &mut cols[1];
-                ui::card(right, |ui| {
-                    self.matches_ui(ui, ctx, height);
-                });
+                            ui.with_layout(
+                                egui::Layout::right_to_left(egui::Align::Center),
+                                |ui| {
+                                    ui::badge(ui, &format!("{} bytes", self.text.len()), p.muted);
+                                },
+                            );
+                        });
+
+                        ui.add_space(4.0);
+
+                        if ui::code_editor(ui, "rx_text", &mut self.text, height * 0.5).changed() {
+                            changed = true;
+                        }
+
+                        ui.add_space(8.0);
+
+                        ui::card_title(ui, "Replacement");
+
+                        ui.label(
+                            RichText::new("Use $1, ${name} or $$ in the replacement string.")
+                                .font(theme::font(12.0, "medium"))
+                                .color(p.muted),
+                        );
+
+                        let before = self.replacement.clone();
+
+                        ui.add(
+                            egui::TextEdit::singleline(&mut self.replacement)
+                                .font(theme::mono(13.0))
+                                .hint_text("replacement")
+                                .desired_width(ui.available_width()),
+                        );
+
+                        if self.replacement != before {
+                            changed = true;
+                        }
+
+                        ui.add_space(6.0);
+
+                        ui.horizontal(|ui| {
+                            ui::card_title(ui, "Replace preview");
+
+                            ui.with_layout(
+                                egui::Layout::right_to_left(egui::Align::Center),
+                                |ui| {
+                                    if ui::secondary_button(ui, "Copy").clicked() {
+                                        if self.replaced.is_empty() {
+                                            ctx.toasts.warning("There is nothing to copy");
+                                        } else {
+                                            ui::copy_text(ui, self.replaced.clone());
+
+                                            ctx.toasts.success("Copied the replaced text");
+                                        }
+                                    }
+                                },
+                            );
+                        });
+
+                        let mut view = head(
+                            &self.replaced,
+                            HIGHLIGHT_LIMIT,
+                            "\n... shortened for display, the copy button keeps the whole text ...",
+                        );
+
+                        ui::code_editor(ui, "rx_replaced", &mut view, height * 0.3);
+                    });
+                }
+
+                1 => {
+                    ui::card(column, |ui| {
+                        self.matches_ui(ui, ctx, height);
+                    });
+                }
+
+                _ => {}
             });
         } else {
             ui::card(ui, |ui| {
@@ -424,7 +476,11 @@ impl RegexTester {
                 ui::badge(ui, &format!("{} matches", self.matches.len()), p.accent);
             }
             if self.truncated {
-                ui::badge(ui, &format!("only the first {MAX_MATCHES} are listed"), p.warning);
+                ui::badge(
+                    ui,
+                    &format!("only the first {MAX_MATCHES} are listed"),
+                    p.warning,
+                );
             }
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 if ui::secondary_button(ui, "Copy matches").clicked() {
@@ -447,9 +503,19 @@ impl RegexTester {
 
         if self.error.is_none() && self.matches.is_empty() {
             if self.pattern.is_empty() {
-                ui::empty_state(ui, "asterisk", "No pattern", "Type a pattern or pick one from Common patterns.");
+                ui::empty_state(
+                    ui,
+                    "asterisk",
+                    "No pattern",
+                    "Type a pattern or pick one from Common patterns.",
+                );
             } else {
-                ui::empty_state(ui, "search", "No matches", "The pattern does not match anything in the test text.");
+                ui::empty_state(
+                    ui,
+                    "search",
+                    "No matches",
+                    "The pattern does not match anything in the test text.",
+                );
             }
             return;
         }
@@ -489,7 +555,11 @@ impl RegexTester {
                                 .iter()
                                 .enumerate()
                                 .map(|(i, g)| match g {
-                                    Some(text) => format!("${}={}", i + 1, crate::util::truncate_middle(text, 40)),
+                                    Some(text) => format!(
+                                        "${}={}",
+                                        i + 1,
+                                        crate::util::truncate_middle(text, 40)
+                                    ),
                                     None => format!("${}=<none>", i + 1),
                                 })
                                 .collect::<Vec<_>>()
@@ -505,7 +575,9 @@ impl RegexTester {
                                 .named
                                 .iter()
                                 .map(|(name, value)| match value {
-                                    Some(text) => format!("{name}={}", crate::util::truncate_middle(text, 40)),
+                                    Some(text) => {
+                                        format!("{name}={}", crate::util::truncate_middle(text, 40))
+                                    }
                                     None => format!("{name}=<none>"),
                                 })
                                 .collect::<Vec<_>>()
@@ -535,13 +607,25 @@ impl RegexTester {
             });
             ui::kv_row_mono(ui, "Byte range", &format!("{}..{}", m.start, m.end));
             ui::kv_row_mono(ui, "Length", &format!("{} bytes", m.end - m.start));
-            ui.label(RichText::new(crate::util::truncate_middle(&m.text, 400)).font(theme::mono(12.5)).color(p.text));
+            ui.label(
+                RichText::new(crate::util::truncate_middle(&m.text, 400))
+                    .font(theme::mono(12.5))
+                    .color(p.text),
+            );
             for (i, group) in m.groups.iter().enumerate() {
-                let value = group.clone().unwrap_or_else(|| "<not captured>".to_string());
-                ui::kv_row_mono(ui, &format!("Group ${}", i + 1), &crate::util::truncate_middle(&value, PREVIEW));
+                let value = group
+                    .clone()
+                    .unwrap_or_else(|| "<not captured>".to_string());
+                ui::kv_row_mono(
+                    ui,
+                    &format!("Group ${}", i + 1),
+                    &crate::util::truncate_middle(&value, PREVIEW),
+                );
             }
             for (name, value) in &m.named {
-                let value = value.clone().unwrap_or_else(|| "<not captured>".to_string());
+                let value = value
+                    .clone()
+                    .unwrap_or_else(|| "<not captured>".to_string());
                 ui::kv_row_mono(ui, name, &crate::util::truncate_middle(&value, PREVIEW));
             }
         }
@@ -549,7 +633,11 @@ impl RegexTester {
         ui.add_space(6.0);
         ui.horizontal(|ui| {
             ui::card_title(ui, "Highlighted text");
-            ui.label(RichText::new("byte offsets, first matches only").font(theme::font(11.0, "medium")).color(p.faint));
+            ui.label(
+                RichText::new("byte offsets, first matches only")
+                    .font(theme::font(11.0, "medium"))
+                    .color(p.faint),
+            );
         });
         ui.add_space(2.0);
         let job = highlight_job(&self.text, &self.matches);

@@ -32,24 +32,30 @@ const SEPARATORS: [(&str, &str); 5] = [
 
 /// Word list used by the passphrase mode.
 const WORDS: &[&str] = &[
-    "able", "about", "above", "acid", "acorn", "across", "action", "active", "actor", "adapt", "admit", "adopt", "adult", "after",
-    "again", "agent", "agree", "ahead", "alarm", "album", "alert", "alive", "allow", "alone", "along", "alpha", "altar", "among",
-    "anchor", "anger", "angle", "animal", "ankle", "answer", "antenna", "apple", "april", "apron", "arcade", "arch", "area", "arena",
-    "argue", "arise", "armor", "array", "arrow", "artist", "aspect", "asset", "atlas", "atom", "attic", "author", "autumn", "avenue",
-    "awake", "award", "aware", "away", "axis", "badge", "baker", "balance", "balcony", "ballad", "bamboo", "banana", "banner",
-    "barrel", "basic", "basil", "basin", "basket", "batch", "beach", "beacon", "beam", "bean", "beard", "beast", "beauty", "become",
-    "before", "begin", "behind", "being", "belief", "bench", "berry", "beyond", "bicycle", "binary", "bird", "birth", "biscuit",
-    "bishop", "bitter", "black", "blade", "blanket", "blast", "blaze", "blend", "bless", "blind", "blink", "block", "blossom", "blue",
-    "board", "boat", "bold", "bolt", "bonus", "border", "bottle", "bounce", "bound", "bracket", "brain", "brake", "branch", "brass",
-    "brave", "bread", "breeze", "brick", "bridge", "brief", "bright", "bring", "broad", "bronze", "brook", "brush", "bubble",
-    "bucket", "budget", "buffer", "build", "bundle", "burden", "burger", "burst", "cabin", "cable", "cactus", "camera", "camp",
-    "canal", "candle", "candy", "canyon", "canvas", "carbon", "cargo", "carpet", "carrot", "castle", "casual", "cattle", "cave",
-    "cedar", "cellar", "cement", "census", "center", "chain", "chair", "chalk", "chance", "change", "chapter", "charge", "charm",
-    "chart", "chase", "cheese", "cherry", "chess", "chief", "child", "chime", "choice", "chorus", "chrome", "cider", "cinema",
-    "circle", "citrus", "civic", "clarity", "classic", "clay", "clever", "cliff", "climate", "clock", "closet", "cloud", "clover",
-    "cluster", "coast", "cobalt", "cocoa", "coffee", "column", "comet", "comfort", "comic", "common", "compass", "copper", "coral",
-    "corner", "cotton", "county", "courage", "cousin", "cradle", "crane", "crater", "crayon", "cream", "credit", "creek", "crisp",
-    "crystal", "cubic",
+    "able", "about", "above", "acid", "acorn", "across", "action", "active", "actor", "adapt",
+    "admit", "adopt", "adult", "after", "again", "agent", "agree", "ahead", "alarm", "album",
+    "alert", "alive", "allow", "alone", "along", "alpha", "altar", "among", "anchor", "anger",
+    "angle", "animal", "ankle", "answer", "antenna", "apple", "april", "apron", "arcade", "arch",
+    "area", "arena", "argue", "arise", "armor", "array", "arrow", "artist", "aspect", "asset",
+    "atlas", "atom", "attic", "author", "autumn", "avenue", "awake", "award", "aware", "away",
+    "axis", "badge", "baker", "balance", "balcony", "ballad", "bamboo", "banana", "banner",
+    "barrel", "basic", "basil", "basin", "basket", "batch", "beach", "beacon", "beam", "bean",
+    "beard", "beast", "beauty", "become", "before", "begin", "behind", "being", "belief", "bench",
+    "berry", "beyond", "bicycle", "binary", "bird", "birth", "biscuit", "bishop", "bitter",
+    "black", "blade", "blanket", "blast", "blaze", "blend", "bless", "blind", "blink", "block",
+    "blossom", "blue", "board", "boat", "bold", "bolt", "bonus", "border", "bottle", "bounce",
+    "bound", "bracket", "brain", "brake", "branch", "brass", "brave", "bread", "breeze", "brick",
+    "bridge", "brief", "bright", "bring", "broad", "bronze", "brook", "brush", "bubble", "bucket",
+    "budget", "buffer", "build", "bundle", "burden", "burger", "burst", "cabin", "cable", "cactus",
+    "camera", "camp", "canal", "candle", "candy", "canyon", "canvas", "carbon", "cargo", "carpet",
+    "carrot", "castle", "casual", "cattle", "cave", "cedar", "cellar", "cement", "census",
+    "center", "chain", "chair", "chalk", "chance", "change", "chapter", "charge", "charm", "chart",
+    "chase", "cheese", "cherry", "chess", "chief", "child", "chime", "choice", "chorus", "chrome",
+    "cider", "cinema", "circle", "citrus", "civic", "clarity", "classic", "clay", "clever",
+    "cliff", "climate", "clock", "closet", "cloud", "clover", "cluster", "coast", "cobalt",
+    "cocoa", "coffee", "column", "comet", "comfort", "comic", "common", "compass", "copper",
+    "coral", "corner", "cotton", "county", "courage", "cousin", "cradle", "crane", "crater",
+    "crayon", "cream", "credit", "creek", "crisp", "crystal", "cubic",
 ];
 
 pub struct PasswordGenerator {
@@ -93,7 +99,11 @@ impl Default for PasswordGenerator {
             error: None,
             history: Vec::new(),
             last_key: String::new(),
-            confirm_clear: ui::Confirm::new("Clear history", "Remove every password from the history?").with_yes("Clear"),
+            confirm_clear: ui::Confirm::new(
+                "Clear history",
+                "Remove every password from the history?",
+            )
+            .with_yes("Clear"),
         };
         tool.generate();
         tool.last_key = tool.key();
@@ -156,16 +166,28 @@ impl PasswordGenerator {
         let exclude = self.exclude.clone();
         let mut classes: Vec<(&str, Vec<char>)> = Vec::new();
         if self.lower {
-            classes.push(("lowercase", Self::usable(LOWER, self.exclude_ambiguous, &exclude)));
+            classes.push((
+                "lowercase",
+                Self::usable(LOWER, self.exclude_ambiguous, &exclude),
+            ));
         }
         if self.upper {
-            classes.push(("uppercase", Self::usable(UPPER, self.exclude_ambiguous, &exclude)));
+            classes.push((
+                "uppercase",
+                Self::usable(UPPER, self.exclude_ambiguous, &exclude),
+            ));
         }
         if self.digits {
-            classes.push(("digits", Self::usable(DIGITS, self.exclude_ambiguous, &exclude)));
+            classes.push((
+                "digits",
+                Self::usable(DIGITS, self.exclude_ambiguous, &exclude),
+            ));
         }
         if self.symbols {
-            classes.push(("symbols", Self::usable(SYMBOLS, self.exclude_ambiguous, &exclude)));
+            classes.push((
+                "symbols",
+                Self::usable(SYMBOLS, self.exclude_ambiguous, &exclude),
+            ));
         }
 
         if classes.is_empty() {
@@ -175,18 +197,26 @@ impl PasswordGenerator {
         }
         if let Some((name, _)) = classes.iter().find(|(_, chars)| chars.is_empty()) {
             self.current.clear();
-            self.error = Some(format!("No {name} characters are left after the exclusions."));
+            self.error = Some(format!(
+                "No {name} characters are left after the exclusions."
+            ));
             return;
         }
 
         let length = self.length.clamp(4, 64);
         if length < classes.len() {
             self.current.clear();
-            self.error = Some(format!("Use a length of at least {} to include every class.", classes.len()));
+            self.error = Some(format!(
+                "Use a length of at least {} to include every class.",
+                classes.len()
+            ));
             return;
         }
 
-        let pool: Vec<char> = classes.iter().flat_map(|(_, chars)| chars.iter().copied()).collect();
+        let pool: Vec<char> = classes
+            .iter()
+            .flat_map(|(_, chars)| chars.iter().copied())
+            .collect();
         let mut chars: Vec<char> = Vec::with_capacity(length);
         for (_, class) in &classes {
             chars.push(class[rng.gen_range(0..class.len())]);
@@ -205,7 +235,12 @@ impl PasswordGenerator {
         if self.current.is_empty() {
             return;
         }
-        if self.history.first().map(|first| first == &self.current).unwrap_or(false) {
+        if self
+            .history
+            .first()
+            .map(|first| first == &self.current)
+            .unwrap_or(false)
+        {
             return;
         }
         self.history.retain(|item| item != &self.current);
@@ -244,7 +279,11 @@ impl PasswordGenerator {
                 ui::section_label(ui, "Words");
                 ui.horizontal(|ui| {
                     ui.add(egui::Slider::new(&mut self.words, 2..=12).suffix(" words"));
-                    ui.label(RichText::new(format!("{} words in the list", WORDS.len())).font(font(12.0, "medium")).color(p.muted));
+                    ui.label(
+                        RichText::new(format!("{} words in the list", WORDS.len()))
+                            .font(font(12.0, "medium"))
+                            .color(p.muted),
+                    );
                 });
                 ui::section_label(ui, "Separator");
                 ui.horizontal_wrapped(|ui| {
@@ -253,12 +292,21 @@ impl PasswordGenerator {
                     }
                 });
                 ui.add_space(4.0);
-                ui::switch_row(ui, "Capitalize words", "Start every word with an upper case letter", &mut self.capitalize);
+                ui::switch_row(
+                    ui,
+                    "Capitalize words",
+                    "Start every word with an upper case letter",
+                    &mut self.capitalize,
+                );
             } else {
                 ui::section_label(ui, "Length");
                 ui.horizontal(|ui| {
                     ui.add(egui::Slider::new(&mut self.length, 4..=64).suffix(" characters"));
-                    ui.label(RichText::new(format!("Pool of {} characters", self.pool_size)).font(font(12.0, "medium")).color(p.muted));
+                    ui.label(
+                        RichText::new(format!("Pool of {} characters", self.pool_size))
+                            .font(font(12.0, "medium"))
+                            .color(p.muted),
+                    );
                 });
                 ui::section_label(ui, "Character classes");
                 let rows: [(&str, &str, &mut bool); 4] = [
@@ -271,9 +319,19 @@ impl PasswordGenerator {
                     ui::switch_row(ui, label, description, value);
                 }
                 ui::section_label(ui, "Exclusions");
-                ui::switch_row(ui, "Exclude ambiguous characters", "Skip 0, O, 1, l, I and |", &mut self.exclude_ambiguous);
+                ui::switch_row(
+                    ui,
+                    "Exclude ambiguous characters",
+                    "Skip 0, O, 1, l, I and |",
+                    &mut self.exclude_ambiguous,
+                );
                 ui.add_space(4.0);
-                ui::labeled_input(ui, "Exclude specific characters", &mut self.exclude, "For example: abc123");
+                ui::labeled_input(
+                    ui,
+                    "Exclude specific characters",
+                    &mut self.exclude,
+                    "For example: abc123",
+                );
             }
 
             if let Some(error) = &self.error {
@@ -298,16 +356,22 @@ impl PasswordGenerator {
                 .inner_margin(egui::Margin::same(10.0))
                 .show(ui, |ui| {
                     ui.add(
-                        egui::Label::new(RichText::new(&self.current).font(theme::mono(16.0)).color(p.text))
-                            .wrap_mode(egui::TextWrapMode::Wrap)
-                            .selectable(true),
+                        egui::Label::new(
+                            RichText::new(&self.current)
+                                .font(theme::mono(16.0))
+                                .color(p.text),
+                        )
+                        .wrap_mode(egui::TextWrapMode::Wrap)
+                        .selectable(true),
                     );
                 });
             ui.add_space(8.0);
 
             let (label, fraction, color) = self.strength();
             ui.horizontal(|ui| {
-                ui.label(RichText::new(format!("{:.1} bits of entropy", self.entropy)).color(p.text));
+                ui.label(
+                    RichText::new(format!("{:.1} bits of entropy", self.entropy)).color(p.text),
+                );
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                     ui::badge(ui, label, color);
                 });
@@ -406,10 +470,16 @@ impl Tool for PasswordGenerator {
 
         ui::scroll_area(ui, "password_generator", |ui| {
             if ui.available_width() > 700.0 {
-                ui.columns(2, |columns| {
-                    let (left, right) = columns.split_at_mut(1);
-                    self.settings_card(&mut left[0]);
-                    self.result_card(&mut right[0], ctx);
+                ui::split_columns(ui, 2, |column, index| match index {
+                    0 => {
+                        self.settings_card(column);
+                    }
+
+                    1 => {
+                        self.result_card(column, ctx);
+                    }
+
+                    _ => {}
                 });
             } else {
                 self.settings_card(ui);

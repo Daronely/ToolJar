@@ -397,7 +397,10 @@ fn parse(input: &str, action: Action, indent: Indent, sort_keys: bool) -> ParseO
         sort_node(&mut node);
     }
 
-    let mut stats = Stats { bytes: input.len(), ..Stats::default() };
+    let mut stats = Stats {
+        bytes: input.len(),
+        ..Stats::default()
+    };
     walk(&node, 0, &mut stats);
 
     let output = match action {
@@ -413,7 +416,14 @@ fn parse(input: &str, action: Action, indent: Indent, sort_keys: bool) -> ParseO
         }
     };
 
-    ParseOutput { action, result: Ok(Document { node, output, stats }) }
+    ParseOutput {
+        action,
+        result: Ok(Document {
+            node,
+            output,
+            stats,
+        }),
+    }
 }
 
 /// Shortens long text for display without ever splitting a character.
@@ -438,7 +448,10 @@ fn leaf_preview(node: &Node) -> (String, Color32) {
         Node::Number(text) => (crate::util::truncate_middle(text, VALUE_PREVIEW), p.accent),
         Node::String(text) => {
             let mut out = String::with_capacity(text.len().min(VALUE_PREVIEW * 2) + 2);
-            write_escaped(&mut out, &crate::util::truncate_middle(text, VALUE_PREVIEW * 2));
+            write_escaped(
+                &mut out,
+                &crate::util::truncate_middle(text, VALUE_PREVIEW * 2),
+            );
             (crate::util::truncate_middle(&out, VALUE_PREVIEW), p.success)
         }
         Node::Array(_) | Node::Object(_) => (String::new(), p.text),
@@ -516,7 +529,10 @@ impl JsonFormatter {
                 self.document = None;
                 self.status.clear();
                 if out.action == Action::Validate {
-                    ctx.toasts.error(format!("Invalid JSON at line {}, column {}", err.line, err.column));
+                    ctx.toasts.error(format!(
+                        "Invalid JSON at line {}, column {}",
+                        err.line, err.column
+                    ));
                 }
                 self.error = Some(err);
             }
@@ -543,51 +559,63 @@ impl JsonFormatter {
         match node {
             Node::Object(entries) => {
                 let title = format!("{prefix}  {{ {} keys }}", entries.len());
-                egui::CollapsingHeader::new(RichText::new(title).color(p.text).font(theme::mono(12.5)))
-                    .id_salt(path)
-                    .default_open(depth < 1)
-                    .show(ui, |ui| {
-                        ui.horizontal(|ui| {
-                            ui.label(RichText::new("Subtree").color(p.faint));
-                            if ui::icon_button(ui, "copy", "Copy this subtree as compact JSON").clicked() {
-                                ui::copy_text(ui, copy_value(node));
-                            }
-                        });
-                        let extra = self.shown_more.get(path).copied().unwrap_or(0);
-                        let limit = (MAX_CHILDREN + extra).min(entries.len());
-                        for (index, (child_key, child)) in entries.iter().take(limit).enumerate() {
-                            let child_path = format!("{path}.{index}");
-                            self.tree_ui(ui, child, Some(child_key), &child_path, depth + 1);
+                egui::CollapsingHeader::new(
+                    RichText::new(title).color(p.text).font(theme::mono(12.5)),
+                )
+                .id_salt(path)
+                .default_open(depth < 1)
+                .show(ui, |ui| {
+                    ui.horizontal(|ui| {
+                        ui.label(RichText::new("Subtree").color(p.faint));
+                        if ui::icon_button(ui, "copy", "Copy this subtree as compact JSON")
+                            .clicked()
+                        {
+                            ui::copy_text(ui, copy_value(node));
                         }
-                        self.more_button(ui, path, entries.len(), limit);
                     });
+                    let extra = self.shown_more.get(path).copied().unwrap_or(0);
+                    let limit = (MAX_CHILDREN + extra).min(entries.len());
+                    for (index, (child_key, child)) in entries.iter().take(limit).enumerate() {
+                        let child_path = format!("{path}.{index}");
+                        self.tree_ui(ui, child, Some(child_key), &child_path, depth + 1);
+                    }
+                    self.more_button(ui, path, entries.len(), limit);
+                });
             }
             Node::Array(items) => {
                 let title = format!("{prefix}  [ {} items ]", items.len());
-                egui::CollapsingHeader::new(RichText::new(title).color(p.text).font(theme::mono(12.5)))
-                    .id_salt(path)
-                    .default_open(depth < 1)
-                    .show(ui, |ui| {
-                        ui.horizontal(|ui| {
-                            ui.label(RichText::new("Subtree").color(p.faint));
-                            if ui::icon_button(ui, "copy", "Copy this subtree as compact JSON").clicked() {
-                                ui::copy_text(ui, copy_value(node));
-                            }
-                        });
-                        let extra = self.shown_more.get(path).copied().unwrap_or(0);
-                        let limit = (MAX_CHILDREN + extra).min(items.len());
-                        for (index, child) in items.iter().take(limit).enumerate() {
-                            let child_path = format!("{path}.{index}");
-                            let label = format!("[{index}]");
-                            self.tree_ui(ui, child, Some(&label), &child_path, depth + 1);
+                egui::CollapsingHeader::new(
+                    RichText::new(title).color(p.text).font(theme::mono(12.5)),
+                )
+                .id_salt(path)
+                .default_open(depth < 1)
+                .show(ui, |ui| {
+                    ui.horizontal(|ui| {
+                        ui.label(RichText::new("Subtree").color(p.faint));
+                        if ui::icon_button(ui, "copy", "Copy this subtree as compact JSON")
+                            .clicked()
+                        {
+                            ui::copy_text(ui, copy_value(node));
                         }
-                        self.more_button(ui, path, items.len(), limit);
                     });
+                    let extra = self.shown_more.get(path).copied().unwrap_or(0);
+                    let limit = (MAX_CHILDREN + extra).min(items.len());
+                    for (index, child) in items.iter().take(limit).enumerate() {
+                        let child_path = format!("{path}.{index}");
+                        let label = format!("[{index}]");
+                        self.tree_ui(ui, child, Some(&label), &child_path, depth + 1);
+                    }
+                    self.more_button(ui, path, items.len(), limit);
+                });
             }
             leaf => {
                 let (text, color) = leaf_preview(leaf);
                 ui.horizontal(|ui| {
-                    ui.label(RichText::new(format!("{prefix}")).color(p.muted).font(theme::mono(12.5)));
+                    ui.label(
+                        RichText::new(format!("{prefix}"))
+                            .color(p.muted)
+                            .font(theme::mono(12.5)),
+                    );
                     ui.label(RichText::new(text).color(color).font(theme::mono(12.5)));
                     if ui::icon_button(ui, "copy", "Copy this value").clicked() {
                         ui::copy_text(ui, copy_value(leaf));
@@ -603,7 +631,10 @@ impl JsonFormatter {
             ui::card_title(ui, "Result");
             ui.add_space(8.0);
             let mut pane = self.pane;
-            if ui.selectable_label(pane == Pane::Output, "Output").clicked() {
+            if ui
+                .selectable_label(pane == Pane::Output, "Output")
+                .clicked()
+            {
                 pane = Pane::Output;
             }
             if ui.selectable_label(pane == Pane::Tree, "Tree").clicked() {
@@ -626,7 +657,12 @@ impl JsonFormatter {
         match self.pane {
             Pane::Output => {
                 if self.output.is_empty() {
-                    ui::empty_state(ui, "braces", "Nothing to show", "Paste JSON on the left, then press Format.");
+                    ui::empty_state(
+                        ui,
+                        "braces",
+                        "Nothing to show",
+                        "Paste JSON on the left, then press Format.",
+                    );
                 } else {
                     let mut view = head(
                         &self.output,
@@ -635,7 +671,10 @@ impl JsonFormatter {
                     );
                     ui::code_editor(ui, "json_output", &mut view, (height - 40.0).max(80.0));
                     if self.output.len() > OUTPUT_VIEW_LIMIT {
-                        ui.label(RichText::new("The output is shortened for display only.").color(p.muted));
+                        ui.label(
+                            RichText::new("The output is shortened for display only.")
+                                .color(p.muted),
+                        );
                     }
                 }
             }
@@ -651,7 +690,12 @@ impl JsonFormatter {
                         });
                 }
                 None => {
-                    ui::empty_state(ui, "braces", "No document", "A valid document is needed for the tree view.");
+                    ui::empty_state(
+                        ui,
+                        "braces",
+                        "No document",
+                        "A valid document is needed for the tree view.",
+                    );
                 }
             },
         }
@@ -660,8 +704,14 @@ impl JsonFormatter {
 
 impl Tool for JsonFormatter {
     fn info(&self) -> ToolInfo {
-        ToolInfo::new("json-formatter", "JSON Formatter", "Format, validate and minify JSON", "braces", Tab::Developer)
-            .with_keywords(&["json", "prettify", "minify", "validate"])
+        ToolInfo::new(
+            "json-formatter",
+            "JSON Formatter",
+            "Format, validate and minify JSON",
+            "braces",
+            Tab::Developer,
+        )
+        .with_keywords(&["json", "prettify", "minify", "validate"])
     }
 
     fn ui(&mut self, ui: &mut Ui, ctx: &mut ToolCtx) {
@@ -777,7 +827,9 @@ impl Tool for JsonFormatter {
                                     None => Ok(None),
                                     Some(path) => match std::fs::write(&path, text.as_bytes()) {
                                         Ok(()) => Ok(Some(path.display().to_string())),
-                                        Err(err) => Err(format!("cannot write {}: {err}", path.display())),
+                                        Err(err) => {
+                                            Err(format!("cannot write {}: {err}", path.display()))
+                                        }
                                     },
                                 }
                             });
@@ -811,9 +863,12 @@ impl Tool for JsonFormatter {
                         crate::icons::show(ui, "alert-circle", 16.0, p.danger);
                         ui.add_space(4.0);
                         ui.label(
-                            RichText::new(format!("Invalid JSON at line {}, column {}", err.line, err.column))
-                                .font(theme::font(13.0, "semibold"))
-                                .color(p.danger),
+                            RichText::new(format!(
+                                "Invalid JSON at line {}, column {}",
+                                err.line, err.column
+                            ))
+                            .font(theme::font(13.0, "semibold"))
+                            .color(p.danger),
                         );
                     });
                     ui.label(RichText::new(&err.message).color(p.text));
@@ -825,7 +880,11 @@ impl Tool for JsonFormatter {
                                 .font(theme::mono(12.0))
                                 .color(p.muted),
                         );
-                        ui.label(RichText::new(format!("{caret}^")).font(theme::mono(12.0)).color(p.danger));
+                        ui.label(
+                            RichText::new(format!("{caret}^"))
+                                .font(theme::mono(12.0))
+                                .color(p.danger),
+                        );
                     }
                 });
         } else if let Some(stats) = self.stats {
@@ -834,7 +893,11 @@ impl Tool for JsonFormatter {
                 ui::badge(ui, &format!("Keys {}", stats.keys), p.accent);
                 ui::badge(ui, &format!("Depth {}", stats.depth), p.accent);
                 ui::badge(ui, &format!("Nodes {}", stats.nodes), p.muted);
-                ui::badge(ui, &format!("Size {}", crate::util::format_bytes(stats.bytes as u64)), p.muted);
+                ui::badge(
+                    ui,
+                    &format!("Size {}", crate::util::format_bytes(stats.bytes as u64)),
+                    p.muted,
+                );
                 ui::badge(ui, &format!("Objects {}", stats.objects), p.muted);
                 ui::badge(ui, &format!("Arrays {}", stats.arrays), p.muted);
                 if !self.status.is_empty() {
@@ -858,34 +921,49 @@ impl Tool for JsonFormatter {
 
         let mut input_changed = false;
         if wide {
-            ui.columns(2, |cols| {
-                let left = &mut cols[0];
-                ui::card(left, |ui| {
-                    ui.horizontal(|ui| {
-                        ui::card_title(ui, "Input");
-                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                            if !self.source_name.is_empty() {
-                                ui.label(RichText::new(&self.source_name).color(p.muted));
-                            }
-                            ui::badge(ui, &format!("{} bytes", self.input.len()), p.muted);
-                        });
-                    });
-                    ui.add_space(4.0);
-                    if ui::code_editor(ui, "json_input", &mut self.input, editor_height).changed() {
-                        input_changed = true;
-                    }
-                });
+            ui::split_columns(ui, 2, |column, index| match index {
+                0 => {
+                    ui::card(column, |ui| {
+                        ui.horizontal(|ui| {
+                            ui::card_title(ui, "Input");
 
-                let right = &mut cols[1];
-                ui::card(right, |ui| {
-                    self.right_pane(ui, ctx, editor_height);
-                });
+                            ui.with_layout(
+                                egui::Layout::right_to_left(egui::Align::Center),
+                                |ui| {
+                                    if !self.source_name.is_empty() {
+                                        ui.label(RichText::new(&self.source_name).color(p.muted));
+                                    }
+
+                                    ui::badge(ui, &format!("{} bytes", self.input.len()), p.muted);
+                                },
+                            );
+                        });
+
+                        ui.add_space(4.0);
+
+                        if ui::code_editor(ui, "json_input", &mut self.input, editor_height)
+                            .changed()
+                        {
+                            input_changed = true;
+                        }
+                    });
+                }
+
+                1 => {
+                    ui::card(column, |ui| {
+                        self.right_pane(ui, ctx, editor_height);
+                    });
+                }
+
+                _ => {}
             });
         } else {
             ui::card(ui, |ui| {
                 ui::card_title(ui, "Input");
                 ui.add_space(4.0);
-                if ui::code_editor(ui, "json_input", &mut self.input, editor_height * 0.45).changed() {
+                if ui::code_editor(ui, "json_input", &mut self.input, editor_height * 0.45)
+                    .changed()
+                {
                     input_changed = true;
                 }
             });
@@ -903,11 +981,14 @@ impl Tool for JsonFormatter {
         if !self.job.is_running() {
             match self.dirty_since {
                 Some(since) if since.elapsed() >= DEBOUNCE => self.start_parse(ctx.egui),
-                Some(since) => ctx.egui.request_repaint_after(DEBOUNCE.saturating_sub(since.elapsed())),
+                Some(since) => ctx
+                    .egui
+                    .request_repaint_after(DEBOUNCE.saturating_sub(since.elapsed())),
                 None => {}
             }
         } else if let Some(since) = self.dirty_since {
-            ctx.egui.request_repaint_after(DEBOUNCE.saturating_sub(since.elapsed()));
+            ctx.egui
+                .request_repaint_after(DEBOUNCE.saturating_sub(since.elapsed()));
         }
     }
 }

@@ -65,7 +65,10 @@ impl Method {
     }
 
     fn sends_body(self) -> bool {
-        matches!(self, Method::Post | Method::Put | Method::Patch | Method::Delete)
+        matches!(
+            self,
+            Method::Post | Method::Put | Method::Patch | Method::Delete
+        )
     }
 }
 
@@ -84,7 +87,12 @@ impl Default for BodyKind {
 }
 
 impl BodyKind {
-    const ALL: [BodyKind; 4] = [BodyKind::None, BodyKind::Json, BodyKind::Form, BodyKind::Text];
+    const ALL: [BodyKind; 4] = [
+        BodyKind::None,
+        BodyKind::Json,
+        BodyKind::Form,
+        BodyKind::Text,
+    ];
 
     fn label(self) -> &'static str {
         match self {
@@ -226,7 +234,11 @@ fn shell_quote(value: &str) -> String {
 fn curl_command(spec: &RequestSpec, url: &str) -> String {
     let mut out = format!("curl -X {}", spec.method.name());
     out.push_str(&format!(" {}", shell_quote(url)));
-    for row in spec.headers.iter().filter(|r| r.enabled && !r.key.trim().is_empty()) {
+    for row in spec
+        .headers
+        .iter()
+        .filter(|r| r.enabled && !r.key.trim().is_empty())
+    {
         out.push_str(&format!(
             " -H {}",
             shell_quote(&format!("{}: {}", row.key.trim(), row.value))
@@ -279,7 +291,11 @@ fn collect(response: ureq::Response, started: Instant) -> ResponseData {
     };
 
     let shortened = size > BODY_VIEW_LIMIT;
-    let body = head(&text, BODY_VIEW_LIMIT, "\n... the body was shortened for display ...");
+    let body = head(
+        &text,
+        BODY_VIEW_LIMIT,
+        "\n... the body was shortened for display ...",
+    );
 
     ResponseData {
         status,
@@ -296,7 +312,12 @@ fn collect(response: ureq::Response, started: Instant) -> ResponseData {
 fn send(spec: RequestSpec) -> Outcome {
     let url = match normalise_url(&build_url(&spec.url, &spec.params)) {
         Ok(url) => url,
-        Err(err) => return Outcome { spec, result: Err(err) },
+        Err(err) => {
+            return Outcome {
+                spec,
+                result: Err(err),
+            }
+        }
     };
 
     let timeout = Duration::from_secs(spec.timeout.clamp(1, 120) as u64);
@@ -305,7 +326,11 @@ fn send(spec: RequestSpec) -> Outcome {
 
     let mut request = agent.request(spec.method.name(), &url);
     let mut has_content_type = false;
-    for row in spec.headers.iter().filter(|r| r.enabled && !r.key.trim().is_empty()) {
+    for row in spec
+        .headers
+        .iter()
+        .filter(|r| r.enabled && !r.key.trim().is_empty())
+    {
         let key = row.key.trim();
         if key.eq_ignore_ascii_case("content-type") {
             has_content_type = true;
@@ -316,11 +341,12 @@ fn send(spec: RequestSpec) -> Outcome {
         request = request.set("Content-Type", spec.body_kind.content_type());
     }
 
-    let response = if spec.method.sends_body() && spec.body_kind != BodyKind::None && !spec.body.is_empty() {
-        request.send_string(&spec.body)
-    } else {
-        request.call()
-    };
+    let response =
+        if spec.method.sends_body() && spec.body_kind != BodyKind::None && !spec.body.is_empty() {
+            request.send_string(&spec.body)
+        } else {
+            request.call()
+        };
 
     let result = match response {
         Ok(response) => Ok(collect(response, started)),
@@ -352,7 +378,11 @@ impl Default for ApiClient {
         Self {
             method: Method::Get,
             url: String::new(),
-            params: vec![Row { enabled: true, key: String::new(), value: String::new() }],
+            params: vec![Row {
+                enabled: true,
+                key: String::new(),
+                value: String::new(),
+            }],
             headers: vec![Row {
                 enabled: true,
                 key: "Accept".to_string(),
@@ -366,8 +396,11 @@ impl Default for ApiClient {
             error: None,
             history: Vec::new(),
             job: Job::default(),
-            confirm: ui::Confirm::new("Clear the history", "Every saved request will be removed from the list.")
-                .with_yes("Clear"),
+            confirm: ui::Confirm::new(
+                "Clear the history",
+                "Every saved request will be removed from the list.",
+            )
+            .with_yes("Clear"),
         }
     }
 }
@@ -416,7 +449,11 @@ impl ApiClient {
             }
         }
         if ui::secondary_button(ui, "Add row").clicked() {
-            rows.push(Row { enabled: true, key: String::new(), value: String::new() });
+            rows.push(Row {
+                enabled: true,
+                key: String::new(),
+                value: String::new(),
+            });
         }
     }
 
@@ -489,8 +526,14 @@ impl ApiClient {
 
 impl Tool for ApiClient {
     fn info(&self) -> ToolInfo {
-        ToolInfo::new("api-client", "API Client", "Send HTTP requests and inspect responses", "send", Tab::Developer)
-            .with_keywords(&["http", "rest", "request", "postman", "curl"])
+        ToolInfo::new(
+            "api-client",
+            "API Client",
+            "Send HTTP requests and inspect responses",
+            "send",
+            Tab::Developer,
+        )
+        .with_keywords(&["http", "rest", "request", "postman", "curl"])
     }
 
     fn ui(&mut self, ui: &mut Ui, ctx: &mut ToolCtx) {
@@ -524,7 +567,10 @@ impl Tool for ApiClient {
                     ui.spinner();
                 }
                 if ui
-                    .add_enabled(!busy, egui::Button::new(RichText::new("Send").color(p.on_accent)).fill(p.accent))
+                    .add_enabled(
+                        !busy,
+                        egui::Button::new(RichText::new("Send").color(p.on_accent)).fill(p.accent),
+                    )
                     .clicked()
                 {
                     let spec = self.spec();
@@ -574,19 +620,28 @@ impl Tool for ApiClient {
         ui.add_space(6.0);
         let wide = ui.available_width() > 900.0;
         if wide {
-            ui.columns(2, |cols| {
-                let left = &mut cols[0];
-                ui::card(left, |ui| {
-                    ui::card_title(ui, "Query parameters");
-                    ui.add_space(4.0);
-                    Self::rows_ui(ui, "api_params", &mut self.params, "name", "value");
-                });
-                let right = &mut cols[1];
-                ui::card(right, |ui| {
-                    ui::card_title(ui, "Headers");
-                    ui.add_space(4.0);
-                    Self::rows_ui(ui, "api_headers", &mut self.headers, "header", "value");
-                });
+            ui::split_columns(ui, 2, |column, index| match index {
+                0 => {
+                    ui::card(column, |ui| {
+                        ui::card_title(ui, "Query parameters");
+
+                        ui.add_space(4.0);
+
+                        Self::rows_ui(ui, "api_params", &mut self.params, "name", "value");
+                    });
+                }
+
+                1 => {
+                    ui::card(column, |ui| {
+                        ui::card_title(ui, "Headers");
+
+                        ui.add_space(4.0);
+
+                        Self::rows_ui(ui, "api_headers", &mut self.headers, "header", "value");
+                    });
+                }
+
+                _ => {}
             });
         } else {
             ui::card(ui, |ui| {
@@ -655,7 +710,11 @@ impl Tool for ApiClient {
                     ui.horizontal(|ui| {
                         crate::icons::show(ui, "alert-circle", 16.0, p.danger);
                         ui.add_space(4.0);
-                        ui.label(RichText::new("The request failed").font(theme::font(13.0, "semibold")).color(p.danger));
+                        ui.label(
+                            RichText::new("The request failed")
+                                .font(theme::font(13.0, "semibold"))
+                                .color(p.danger),
+                        );
                     });
                     ui.label(RichText::new(err).color(p.text));
                 });
@@ -666,7 +725,12 @@ impl Tool for ApiClient {
             None => {
                 if self.error.is_none() {
                     ui::card(ui, |ui| {
-                        ui::empty_state(ui, "send", "No response yet", "Build a request above and press Send.");
+                        ui::empty_state(
+                            ui,
+                            "send",
+                            "No response yet",
+                            "Build a request above and press Send.",
+                        );
                     });
                 }
             }
@@ -685,13 +749,19 @@ impl Tool for ApiClient {
                     ui.add_space(6.0);
                     ui.horizontal(|ui| {
                         let mut pane = self.pane;
-                        if ui.selectable_label(pane == Pane::Pretty, "Pretty").clicked() {
+                        if ui
+                            .selectable_label(pane == Pane::Pretty, "Pretty")
+                            .clicked()
+                        {
                             pane = Pane::Pretty;
                         }
                         if ui.selectable_label(pane == Pane::Raw, "Raw").clicked() {
                             pane = Pane::Raw;
                         }
-                        if ui.selectable_label(pane == Pane::Headers, "Headers").clicked() {
+                        if ui
+                            .selectable_label(pane == Pane::Headers, "Headers")
+                            .clicked()
+                        {
                             pane = Pane::Headers;
                         }
                         self.pane = pane;
@@ -720,7 +790,11 @@ impl Tool for ApiClient {
                                 .max_height(220.0)
                                 .show(ui, |ui| {
                                     for (name, value) in &data.headers {
-                                        ui::kv_row_mono(ui, name, &crate::util::truncate_middle(value, 120));
+                                        ui::kv_row_mono(
+                                            ui,
+                                            name,
+                                            &crate::util::truncate_middle(value, 120),
+                                        );
                                     }
                                 });
                         }
@@ -748,7 +822,10 @@ impl Tool for ApiClient {
             });
             ui.add_space(4.0);
             if self.history.is_empty() {
-                ui.label(RichText::new("Every request you send is listed here and can be reloaded.").color(p.muted));
+                ui.label(
+                    RichText::new("Every request you send is listed here and can be reloaded.")
+                        .color(p.muted),
+                );
             } else {
                 let mut load: Option<usize> = None;
                 egui::ScrollArea::vertical()
@@ -770,16 +847,23 @@ impl Tool for ApiClient {
                                         .font(theme::mono(12.0))
                                         .color(p.text),
                                 );
-                                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                                    if ui::secondary_button(ui, "Load").clicked() {
-                                        load = Some(index);
-                                    }
-                                    if entry.elapsed_ms > 0.0 {
-                                        ui.label(
-                                            RichText::new(format!("{:.0} ms", entry.elapsed_ms)).color(p.muted),
-                                        );
-                                    }
-                                });
+                                ui.with_layout(
+                                    egui::Layout::right_to_left(egui::Align::Center),
+                                    |ui| {
+                                        if ui::secondary_button(ui, "Load").clicked() {
+                                            load = Some(index);
+                                        }
+                                        if entry.elapsed_ms > 0.0 {
+                                            ui.label(
+                                                RichText::new(format!(
+                                                    "{:.0} ms",
+                                                    entry.elapsed_ms
+                                                ))
+                                                .color(p.muted),
+                                            );
+                                        }
+                                    },
+                                );
                             });
                         }
                     });

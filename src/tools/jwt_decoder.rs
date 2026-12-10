@@ -99,7 +99,9 @@ fn claim_string(value: &serde_json::Value) -> String {
 
 fn claim_time(value: &serde_json::Value) -> Option<i64> {
     match value {
-        serde_json::Value::Number(number) => number.as_i64().or_else(|| number.as_f64().map(|f| f as i64)),
+        serde_json::Value::Number(number) => number
+            .as_i64()
+            .or_else(|| number.as_f64().map(|f| f as i64)),
         serde_json::Value::String(text) => text.trim().parse::<i64>().ok(),
         _ => None,
     }
@@ -127,8 +129,12 @@ fn decode(token: &str) -> Result<Decoded, String> {
     let header_value: Option<serde_json::Value> = serde_json::from_str(&header_text).ok();
     let payload_value: Option<serde_json::Value> = serde_json::from_str(&payload_text).ok();
 
-    let header_json = header_value.as_ref().and_then(|v| serde_json::to_string_pretty(v).ok());
-    let payload_json = payload_value.as_ref().and_then(|v| serde_json::to_string_pretty(v).ok());
+    let header_json = header_value
+        .as_ref()
+        .and_then(|v| serde_json::to_string_pretty(v).ok());
+    let payload_json = payload_value
+        .as_ref()
+        .and_then(|v| serde_json::to_string_pretty(v).ok());
 
     let mut warnings: Vec<String> = Vec::new();
     if header_value.is_none() {
@@ -184,7 +190,11 @@ fn decode(token: &str) -> Result<Decoded, String> {
             }
         }
 
-        for (name, label) in [("exp", "Expires"), ("iat", "Issued at"), ("nbf", "Not before")] {
+        for (name, label) in [
+            ("exp", "Expires"),
+            ("iat", "Issued at"),
+            ("nbf", "Not before"),
+        ] {
             if let Some(raw) = value.get(name) {
                 let raw_text = claim_string(raw);
                 match claim_time(raw) {
@@ -201,7 +211,9 @@ fn decode(token: &str) -> Result<Decoded, String> {
                             }
                             "nbf" => {
                                 if seconds > now {
-                                    warnings.push(format!("The token is not valid yet, it starts {relative}."));
+                                    warnings.push(format!(
+                                        "The token is not valid yet, it starts {relative}."
+                                    ));
                                     format!("valid {relative}")
                                 } else {
                                     format!("valid since {relative}")
@@ -209,7 +221,12 @@ fn decode(token: &str) -> Result<Decoded, String> {
                             }
                             _ => relative.clone(),
                         };
-                        claims.push(ClaimRow { name: label, raw: raw_text, human: format!("{stamp} ({hint})"), state });
+                        claims.push(ClaimRow {
+                            name: label,
+                            raw: raw_text,
+                            human: format!("{stamp} ({hint})"),
+                            state,
+                        });
                     }
                     None => claims.push(ClaimRow {
                         name: label,
@@ -221,9 +238,18 @@ fn decode(token: &str) -> Result<Decoded, String> {
             }
         }
 
-        for (name, label) in [("jti", "Token id"), ("scope", "Scope"), ("azp", "Authorized party")] {
+        for (name, label) in [
+            ("jti", "Token id"),
+            ("scope", "Scope"),
+            ("azp", "Authorized party"),
+        ] {
             if let Some(raw) = value.get(name) {
-                claims.push(ClaimRow { name: label, raw: claim_string(raw), human: String::new(), state: None });
+                claims.push(ClaimRow {
+                    name: label,
+                    raw: claim_string(raw),
+                    human: String::new(),
+                    state: None,
+                });
             }
         }
     }
@@ -301,14 +327,22 @@ impl JwtDecoder {
                 });
             });
             if !note.is_empty() {
-                ui.label(RichText::new(note).font(theme::font(12.0, "medium")).color(p.muted));
+                ui.label(
+                    RichText::new(note)
+                        .font(theme::font(12.0, "medium"))
+                        .color(p.muted),
+                );
             }
             ui.add_space(4.0);
             let mut view = body.to_string();
             ui::code_editor(ui, ("jwt_part", title), &mut view, 150.0);
             if !raw.is_empty() {
                 ui.add_space(4.0);
-                ui.label(RichText::new("Encoded segment").font(theme::font(11.0, "semibold")).color(p.faint));
+                ui.label(
+                    RichText::new("Encoded segment")
+                        .font(theme::font(11.0, "semibold"))
+                        .color(p.faint),
+                );
                 ui.label(
                     RichText::new(crate::util::truncate_middle(raw, 160))
                         .font(theme::mono(11.5))
@@ -321,8 +355,14 @@ impl JwtDecoder {
 
 impl Tool for JwtDecoder {
     fn info(&self) -> ToolInfo {
-        ToolInfo::new("jwt-decoder", "JWT Decoder", "Inspect JSON Web Token headers and payloads", "key-round", Tab::Developer)
-            .with_keywords(&["token", "jwt", "bearer", "claims"])
+        ToolInfo::new(
+            "jwt-decoder",
+            "JWT Decoder",
+            "Inspect JSON Web Token headers and payloads",
+            "key-round",
+            Tab::Developer,
+        )
+        .with_keywords(&["token", "jwt", "bearer", "claims"])
     }
 
     fn ui(&mut self, ui: &mut Ui, ctx: &mut ToolCtx) {
@@ -370,17 +410,31 @@ impl Tool for JwtDecoder {
                     ui.horizontal(|ui| {
                         crate::icons::show(ui, "alert-circle", 16.0, p.danger);
                         ui.add_space(4.0);
-                        ui.label(RichText::new("Malformed token").font(theme::font(13.0, "semibold")).color(p.danger));
+                        ui.label(
+                            RichText::new("Malformed token")
+                                .font(theme::font(13.0, "semibold"))
+                                .color(p.danger),
+                        );
                     });
                     ui.label(RichText::new(err).color(p.text));
                 });
             ui.add_space(6.0);
-            ui::empty_state(ui, "key-round", "Nothing decoded", "A valid compact token shows its header, payload and signature.");
+            ui::empty_state(
+                ui,
+                "key-round",
+                "Nothing decoded",
+                "A valid compact token shows its header, payload and signature.",
+            );
             return;
         }
 
         let Some(decoded) = &self.decoded else {
-            ui::empty_state(ui, "key-round", "Nothing decoded", "Paste a token above to inspect it.");
+            ui::empty_state(
+                ui,
+                "key-round",
+                "Nothing decoded",
+                "Paste a token above to inspect it.",
+            );
             return;
         };
 
@@ -400,7 +454,11 @@ impl Tool for JwtDecoder {
                     ui::badge(ui, &format!("kid {}", decoded.kid), p.muted);
                 }
                 if decoded.signature_present {
-                    ui::badge(ui, &format!("signature {} bytes", decoded.signature_bytes), p.success);
+                    ui::badge(
+                        ui,
+                        &format!("signature {} bytes", decoded.signature_bytes),
+                        p.success,
+                    );
                 } else {
                     ui::badge(ui, "no signature", p.warning);
                 }
@@ -450,7 +508,11 @@ impl Tool for JwtDecoder {
                         ui.end_row();
                         for row in &decoded.claims {
                             ui.label(RichText::new(row.name).color(p.muted));
-                            ui.label(RichText::new(&row.raw).font(theme::mono(12.5)).color(p.text));
+                            ui.label(
+                                RichText::new(&row.raw)
+                                    .font(theme::mono(12.5))
+                                    .color(p.text),
+                            );
                             let color = match row.state {
                                 Some(true) => p.success,
                                 Some(false) => p.danger,
@@ -474,8 +536,16 @@ impl Tool for JwtDecoder {
             .payload_json
             .clone()
             .unwrap_or_else(|| decoded.payload_text.clone());
-        let header_note = if decoded.header_json.is_some() { "Decoded JSON" } else { "Decoded text (not JSON)" };
-        let payload_note = if decoded.payload_json.is_some() { "Decoded JSON" } else { "Decoded text (not JSON)" };
+        let header_note = if decoded.header_json.is_some() {
+            "Decoded JSON"
+        } else {
+            "Decoded text (not JSON)"
+        };
+        let payload_note = if decoded.payload_json.is_some() {
+            "Decoded JSON"
+        } else {
+            "Decoded text (not JSON)"
+        };
 
         let signature_note = if decoded.signature_present {
             format!(
@@ -487,26 +557,57 @@ impl Tool for JwtDecoder {
         };
 
         if wide {
-            ui.columns(3, |cols| {
-                let first = &mut cols[0];
-                Self::part_card(first, "Header", &decoded.header_raw, &header_body, header_note);
-                let second = &mut cols[1];
-                Self::part_card(second, "Payload", &decoded.payload_raw, &payload_body, payload_note);
-                let third = &mut cols[2];
-                Self::part_card(
-                    third,
-                    "Signature",
-                    &decoded.signature_raw,
-                    &decoded.signature_raw,
-                    &signature_note,
-                );
+            ui::split_columns(ui, 3, |column, index| match index {
+                0 => {
+                    Self::part_card(
+                        column,
+                        "Header",
+                        &decoded.header_raw,
+                        &header_body,
+                        header_note,
+                    );
+                }
+
+                1 => {
+                    Self::part_card(
+                        column,
+                        "Payload",
+                        &decoded.payload_raw,
+                        &payload_body,
+                        payload_note,
+                    );
+                }
+
+                2 => {
+                    Self::part_card(
+                        column,
+                        "Signature",
+                        &decoded.signature_raw,
+                        &decoded.signature_raw,
+                        &signature_note,
+                    );
+                }
+
+                _ => {}
             });
         } else {
             Self::part_card(ui, "Header", &decoded.header_raw, &header_body, header_note);
             ui.add_space(6.0);
-            Self::part_card(ui, "Payload", &decoded.payload_raw, &payload_body, payload_note);
+            Self::part_card(
+                ui,
+                "Payload",
+                &decoded.payload_raw,
+                &payload_body,
+                payload_note,
+            );
             ui.add_space(6.0);
-            Self::part_card(ui, "Signature", &decoded.signature_raw, &decoded.signature_raw, &signature_note);
+            Self::part_card(
+                ui,
+                "Signature",
+                &decoded.signature_raw,
+                &decoded.signature_raw,
+                &signature_note,
+            );
         }
     }
 }

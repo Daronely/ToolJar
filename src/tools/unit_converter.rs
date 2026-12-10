@@ -28,7 +28,11 @@ struct Common {
 }
 
 const fn unit(name: &'static str, symbol: &'static str, factor: f64) -> Unit {
-    Unit { name, symbol, factor }
+    Unit {
+        name,
+        symbol,
+        factor,
+    }
 }
 
 const LENGTH: &[Unit] = &[
@@ -245,69 +249,233 @@ impl Category {
     fn common(self) -> &'static [Common] {
         match self {
             Category::Length => &[
-                Common { from: "km", to: "mi", value: 1.0 },
-                Common { from: "cm", to: "in", value: 10.0 },
-                Common { from: "m", to: "ft", value: 1.0 },
-                Common { from: "mi", to: "km", value: 1.0 },
+                Common {
+                    from: "km",
+                    to: "mi",
+                    value: 1.0,
+                },
+                Common {
+                    from: "cm",
+                    to: "in",
+                    value: 10.0,
+                },
+                Common {
+                    from: "m",
+                    to: "ft",
+                    value: 1.0,
+                },
+                Common {
+                    from: "mi",
+                    to: "km",
+                    value: 1.0,
+                },
             ],
             Category::Mass => &[
-                Common { from: "kg", to: "lb", value: 1.0 },
-                Common { from: "g", to: "oz", value: 100.0 },
-                Common { from: "lb", to: "kg", value: 1.0 },
-                Common { from: "st", to: "kg", value: 1.0 },
+                Common {
+                    from: "kg",
+                    to: "lb",
+                    value: 1.0,
+                },
+                Common {
+                    from: "g",
+                    to: "oz",
+                    value: 100.0,
+                },
+                Common {
+                    from: "lb",
+                    to: "kg",
+                    value: 1.0,
+                },
+                Common {
+                    from: "st",
+                    to: "kg",
+                    value: 1.0,
+                },
             ],
             Category::Temperature => &[
-                Common { from: "C", to: "F", value: 0.0 },
-                Common { from: "F", to: "C", value: 68.0 },
-                Common { from: "C", to: "K", value: 25.0 },
+                Common {
+                    from: "C",
+                    to: "F",
+                    value: 0.0,
+                },
+                Common {
+                    from: "F",
+                    to: "C",
+                    value: 68.0,
+                },
+                Common {
+                    from: "C",
+                    to: "K",
+                    value: 25.0,
+                },
             ],
             Category::Volume => &[
-                Common { from: "l", to: "gal", value: 1.0 },
-                Common { from: "ml", to: "fl oz", value: 500.0 },
-                Common { from: "cup", to: "ml", value: 1.0 },
-                Common { from: "tbsp", to: "tsp", value: 1.0 },
+                Common {
+                    from: "l",
+                    to: "gal",
+                    value: 1.0,
+                },
+                Common {
+                    from: "ml",
+                    to: "fl oz",
+                    value: 500.0,
+                },
+                Common {
+                    from: "cup",
+                    to: "ml",
+                    value: 1.0,
+                },
+                Common {
+                    from: "tbsp",
+                    to: "tsp",
+                    value: 1.0,
+                },
             ],
             Category::Area => &[
-                Common { from: "m2", to: "ft2", value: 1.0 },
-                Common { from: "ha", to: "acre", value: 1.0 },
-                Common { from: "km2", to: "mi2", value: 1.0 },
+                Common {
+                    from: "m2",
+                    to: "ft2",
+                    value: 1.0,
+                },
+                Common {
+                    from: "ha",
+                    to: "acre",
+                    value: 1.0,
+                },
+                Common {
+                    from: "km2",
+                    to: "mi2",
+                    value: 1.0,
+                },
             ],
             Category::Speed => &[
-                Common { from: "km/h", to: "mph", value: 100.0 },
-                Common { from: "m/s", to: "km/h", value: 1.0 },
-                Common { from: "kn", to: "km/h", value: 1.0 },
+                Common {
+                    from: "km/h",
+                    to: "mph",
+                    value: 100.0,
+                },
+                Common {
+                    from: "m/s",
+                    to: "km/h",
+                    value: 1.0,
+                },
+                Common {
+                    from: "kn",
+                    to: "km/h",
+                    value: 1.0,
+                },
             ],
             Category::Time => &[
-                Common { from: "h", to: "min", value: 1.0 },
-                Common { from: "d", to: "h", value: 1.0 },
-                Common { from: "yr", to: "d", value: 1.0 },
-                Common { from: "ms", to: "s", value: 1000.0 },
+                Common {
+                    from: "h",
+                    to: "min",
+                    value: 1.0,
+                },
+                Common {
+                    from: "d",
+                    to: "h",
+                    value: 1.0,
+                },
+                Common {
+                    from: "yr",
+                    to: "d",
+                    value: 1.0,
+                },
+                Common {
+                    from: "ms",
+                    to: "s",
+                    value: 1000.0,
+                },
             ],
             Category::Storage => &[
-                Common { from: "GB", to: "GiB", value: 1.0 },
-                Common { from: "MB", to: "kB", value: 1.0 },
-                Common { from: "B", to: "bit", value: 1.0 },
-                Common { from: "TB", to: "GB", value: 1.0 },
+                Common {
+                    from: "GB",
+                    to: "GiB",
+                    value: 1.0,
+                },
+                Common {
+                    from: "MB",
+                    to: "kB",
+                    value: 1.0,
+                },
+                Common {
+                    from: "B",
+                    to: "bit",
+                    value: 1.0,
+                },
+                Common {
+                    from: "TB",
+                    to: "GB",
+                    value: 1.0,
+                },
             ],
             Category::Pressure => &[
-                Common { from: "bar", to: "psi", value: 1.0 },
-                Common { from: "atm", to: "kPa", value: 1.0 },
-                Common { from: "mmHg", to: "Pa", value: 760.0 },
+                Common {
+                    from: "bar",
+                    to: "psi",
+                    value: 1.0,
+                },
+                Common {
+                    from: "atm",
+                    to: "kPa",
+                    value: 1.0,
+                },
+                Common {
+                    from: "mmHg",
+                    to: "Pa",
+                    value: 760.0,
+                },
             ],
             Category::Energy => &[
-                Common { from: "kWh", to: "kJ", value: 1.0 },
-                Common { from: "kcal", to: "kJ", value: 100.0 },
-                Common { from: "J", to: "cal", value: 100.0 },
+                Common {
+                    from: "kWh",
+                    to: "kJ",
+                    value: 1.0,
+                },
+                Common {
+                    from: "kcal",
+                    to: "kJ",
+                    value: 100.0,
+                },
+                Common {
+                    from: "J",
+                    to: "cal",
+                    value: 100.0,
+                },
             ],
             Category::Angle => &[
-                Common { from: "deg", to: "rad", value: 180.0 },
-                Common { from: "rad", to: "deg", value: 1.0 },
-                Common { from: "turn", to: "deg", value: 1.0 },
+                Common {
+                    from: "deg",
+                    to: "rad",
+                    value: 180.0,
+                },
+                Common {
+                    from: "rad",
+                    to: "deg",
+                    value: 1.0,
+                },
+                Common {
+                    from: "turn",
+                    to: "deg",
+                    value: 1.0,
+                },
             ],
             Category::Frequency => &[
-                Common { from: "GHz", to: "MHz", value: 1.0 },
-                Common { from: "Hz", to: "rpm", value: 60.0 },
-                Common { from: "MHz", to: "kHz", value: 1.0 },
+                Common {
+                    from: "GHz",
+                    to: "MHz",
+                    value: 1.0,
+                },
+                Common {
+                    from: "Hz",
+                    to: "rpm",
+                    value: 60.0,
+                },
+                Common {
+                    from: "MHz",
+                    to: "kHz",
+                    value: 1.0,
+                },
             ],
         }
     }
@@ -344,11 +512,17 @@ fn convert(category: Category, value: f64, from: usize, to: usize) -> f64 {
 }
 
 fn parse_value(text: &str) -> Option<f64> {
-    let mut cleaned: String = text.chars().filter(|c| !c.is_whitespace() && *c != '_').collect();
+    let mut cleaned: String = text
+        .chars()
+        .filter(|c| !c.is_whitespace() && *c != '_')
+        .collect();
     if cleaned.contains(',') && !cleaned.contains('.') {
         cleaned = cleaned.replace(',', ".");
     }
-    cleaned.parse::<f64>().ok().filter(|value| value.is_finite())
+    cleaned
+        .parse::<f64>()
+        .ok()
+        .filter(|value| value.is_finite())
 }
 
 /// Format a number without floating point noise.
@@ -470,10 +644,17 @@ impl Tool for UnitConverter {
                     for category in Category::ALL {
                         let selected = self.category == category;
                         let response = ui.add(
-                            egui::Button::new(RichText::new(category.title()).color(if selected { p.on_accent } else { p.text }))
-                                .fill(if selected { p.accent } else { p.card })
-                                .stroke(egui::Stroke::new(1.0_f32, if selected { p.accent } else { p.border }))
-                                .rounding(theme::rounding(theme::radius())),
+                            egui::Button::new(RichText::new(category.title()).color(if selected {
+                                p.on_accent
+                            } else {
+                                p.text
+                            }))
+                            .fill(if selected { p.accent } else { p.card })
+                            .stroke(egui::Stroke::new(
+                                1.0_f32,
+                                if selected { p.accent } else { p.border },
+                            ))
+                            .rounding(theme::rounding(theme::radius())),
                         );
                         if response.clicked() {
                             self.set_category(category);
@@ -485,7 +666,10 @@ impl Tool for UnitConverter {
             ui.add_space(10.0);
 
             let wide = ui.available_width() > 700.0;
-            let convert_card = |ui: &mut Ui, this: &mut UnitConverter, edited: &mut Option<usize>, structural: &mut bool| {
+            let convert_card = |ui: &mut Ui,
+                                this: &mut UnitConverter,
+                                edited: &mut Option<usize>,
+                                structural: &mut bool| {
                 let p = palette();
                 ui::card(ui, |ui| {
                     ui.horizontal(|ui| {
@@ -497,7 +681,9 @@ impl Tool for UnitConverter {
                         let list = this.category.units();
                         let current = list.get(this.units[side]).copied();
                         ui.horizontal(|ui| {
-                            ui.label(RichText::new(if side == 0 { "From" } else { "To" }).color(p.muted));
+                            ui.label(
+                                RichText::new(if side == 0 { "From" } else { "To" }).color(p.muted),
+                            );
                             let response = ui.add(
                                 egui::TextEdit::singleline(&mut this.values[side])
                                     .desired_width(160.0)
@@ -507,18 +693,26 @@ impl Tool for UnitConverter {
                             if response.changed() {
                                 *edited = Some(side);
                             }
-                            let name = current.map(|unit| format!("{} ({})", unit.name, unit.symbol)).unwrap_or_default();
+                            let name = current
+                                .map(|unit| format!("{} ({})", unit.name, unit.symbol))
+                                .unwrap_or_default();
                             if ui::secondary_button(ui, &name).clicked() {
                                 this.active_side = side;
                             }
                         });
                         if side == 0 {
                             ui.horizontal(|ui| {
-                                if ui::icon_button(ui, "arrow-right-left", "Swap the two units").clicked() {
+                                if ui::icon_button(ui, "arrow-right-left", "Swap the two units")
+                                    .clicked()
+                                {
                                     this.swap();
                                     *structural = true;
                                 }
-                                ui.label(RichText::new("Swap").font(font(12.0, "medium")).color(p.faint));
+                                ui.label(
+                                    RichText::new("Swap")
+                                        .font(font(12.0, "medium"))
+                                        .color(p.faint),
+                                );
                             });
                         }
                     }
@@ -526,7 +720,11 @@ impl Tool for UnitConverter {
                     ui::section_label(ui, "Decimals");
                     ui.horizontal_wrapped(|ui| {
                         for decimals in 0..=6usize {
-                            ui.selectable_value(&mut this.precision, decimals, decimals.to_string());
+                            ui.selectable_value(
+                                &mut this.precision,
+                                decimals,
+                                decimals.to_string(),
+                            );
                         }
                     });
                     ui.add_space(2.0);
@@ -538,62 +736,76 @@ impl Tool for UnitConverter {
                 });
             };
 
-            let picker_card = |ui: &mut Ui, this: &mut UnitConverter, picked: &mut Option<usize>| {
-                let p = palette();
-                ui::card(ui, |ui| {
-                    ui.horizontal(|ui| {
-                        ui::card_title(ui, "Units");
-                        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                            ui.selectable_value(&mut this.active_side, 1, "To");
-                            ui.selectable_value(&mut this.active_side, 0, "From");
-                        });
-                    });
-                    ui.add_space(4.0);
-                    ui::search_field(ui, &mut this.query, "Search units", 200.0);
-                    ui.add_space(6.0);
-                    let query = this.query.trim().to_lowercase();
-                    let list = this.category.units();
-                    let mut shown = 0;
-                    for (index, unit) in list.iter().enumerate() {
-                        let matches = query.is_empty()
-                            || unit.name.to_lowercase().contains(&query)
-                            || unit.symbol.to_lowercase().contains(&query);
-                        if !matches {
-                            continue;
-                        }
-                        shown += 1;
-                        let selected = this.units[this.active_side] == index;
+            let picker_card =
+                |ui: &mut Ui, this: &mut UnitConverter, picked: &mut Option<usize>| {
+                    let p = palette();
+                    ui::card(ui, |ui| {
                         ui.horizontal(|ui| {
-                            let label = ui.add(
-                                egui::Label::new(
-                                    RichText::new(unit.name)
-                                        .color(if selected { p.accent } else { p.text })
-                                        .font(font(13.0, if selected { "semibold" } else { "medium" })),
-                                )
-                                .sense(Sense::click()),
-                            );
-                            if label.clicked() {
-                                *picked = Some(index);
-                            }
+                            ui::card_title(ui, "Units");
                             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                                ui.label(RichText::new(unit.symbol).font(theme::mono(12.0)).color(p.muted));
-                                if selected {
-                                    ui::badge(ui, "Selected", p.accent);
-                                }
+                                ui.selectable_value(&mut this.active_side, 1, "To");
+                                ui.selectable_value(&mut this.active_side, 0, "From");
                             });
                         });
-                    }
-                    if shown == 0 {
-                        ui.label(RichText::new("No unit matches the search.").color(p.muted));
-                    }
-                });
-            };
+                        ui.add_space(4.0);
+                        ui::search_field(ui, &mut this.query, "Search units", 200.0);
+                        ui.add_space(6.0);
+                        let query = this.query.trim().to_lowercase();
+                        let list = this.category.units();
+                        let mut shown = 0;
+                        for (index, unit) in list.iter().enumerate() {
+                            let matches = query.is_empty()
+                                || unit.name.to_lowercase().contains(&query)
+                                || unit.symbol.to_lowercase().contains(&query);
+                            if !matches {
+                                continue;
+                            }
+                            shown += 1;
+                            let selected = this.units[this.active_side] == index;
+                            ui.horizontal(|ui| {
+                                let label = ui.add(
+                                    egui::Label::new(
+                                        RichText::new(unit.name)
+                                            .color(if selected { p.accent } else { p.text })
+                                            .font(font(
+                                                13.0,
+                                                if selected { "semibold" } else { "medium" },
+                                            )),
+                                    )
+                                    .sense(Sense::click()),
+                                );
+                                if label.clicked() {
+                                    *picked = Some(index);
+                                }
+                                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                                    ui.label(
+                                        RichText::new(unit.symbol)
+                                            .font(theme::mono(12.0))
+                                            .color(p.muted),
+                                    );
+                                    if selected {
+                                        ui::badge(ui, "Selected", p.accent);
+                                    }
+                                });
+                            });
+                        }
+                        if shown == 0 {
+                            ui.label(RichText::new("No unit matches the search.").color(p.muted));
+                        }
+                    });
+                };
 
             if wide {
-                ui.columns(2, |columns| {
-                    let (left, right) = columns.split_at_mut(1);
-                    convert_card(&mut left[0], self, &mut edited, &mut structural_change);
-                    picker_card(&mut right[0], self, &mut picked);
+                ui::split_columns(ui, 2, |column, index| match index {
+                    0 => {
+                        convert_card(column, self, &mut edited, &mut structural_change);
+                    }
+
+                    1 => {
+                        picker_card(column, self, &mut picked);
+                    }
+
+                    _ => {}
                 });
             } else {
                 convert_card(ui, self, &mut edited, &mut structural_change);
@@ -612,7 +824,12 @@ impl Tool for UnitConverter {
                 ui.add_space(6.0);
                 ui.horizontal_wrapped(|ui| {
                     for common in self.category.common() {
-                        let text = format!("{} {} to {}", format_value(common.value, self.precision), common.from, common.to);
+                        let text = format!(
+                            "{} {} to {}",
+                            format_value(common.value, self.precision),
+                            common.from,
+                            common.to
+                        );
                         if ui::secondary_button(ui, &text).clicked() {
                             apply = Some(*common);
                         }

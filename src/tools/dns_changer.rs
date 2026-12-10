@@ -11,7 +11,7 @@ use crate::config::DnsProfile;
 use crate::dns::{self, Adapter};
 use crate::icons;
 use crate::theme::{font, mono, palette};
-use crate::tool::{Job, Tool, ToolCtx, ToolInfo, Tab};
+use crate::tool::{Job, Tab, Tool, ToolCtx, ToolInfo};
 use crate::ui;
 
 pub struct DnsChanger {
@@ -63,7 +63,8 @@ impl DnsChanger {
     fn refresh(&mut self) {
         self.adapters = dns::adapters();
         self.last_refresh = Some(Instant::now());
-        self.selected_adapters.retain(|guid| self.adapters.iter().any(|a| &a.guid == guid));
+        self.selected_adapters
+            .retain(|guid| self.adapters.iter().any(|a| &a.guid == guid));
     }
 
     fn target_guids(&self) -> Vec<String> {
@@ -111,9 +112,11 @@ impl DnsChanger {
         if let Some(results) = self.benchmark_job.poll() {
             let answered = results.iter().filter(|(_, ms)| ms.is_some()).count();
             if answered == 0 {
-                ctx.toasts.warning("No DNS server answered the latency test");
+                ctx.toasts
+                    .warning("No DNS server answered the latency test");
             } else {
-                ctx.toasts.success(format!("Benchmark finished, {answered} server(s) answered"));
+                ctx.toasts
+                    .success(format!("Benchmark finished, {answered} server(s) answered"));
             }
             self.results = results;
         }
@@ -128,7 +131,17 @@ impl DnsChanger {
             };
             if let Some((_, message)) = self.status.clone() {
                 let message = message.replace(" Verifying...", "");
-                self.status = Some((verified, format!("{message}{}", if verified { " - active" } else { " - not detected, try running as administrator" })));
+                self.status = Some((
+                    verified,
+                    format!(
+                        "{message}{}",
+                        if verified {
+                            " - active"
+                        } else {
+                            " - not detected, try running as administrator"
+                        }
+                    ),
+                ));
             }
         }
     }
@@ -189,7 +202,14 @@ impl DnsChanger {
             .iter()
             .filter_map(|(id, ms)| ms.map(|ms| (id, ms)))
             .min_by(|a, b| a.1.partial_cmp(&b.1).unwrap_or(std::cmp::Ordering::Equal))
-            .and_then(|(id, _)| ctx.config.dns.profiles.iter().find(|p| &p.id == id).cloned())
+            .and_then(|(id, _)| {
+                ctx.config
+                    .dns
+                    .profiles
+                    .iter()
+                    .find(|p| &p.id == id)
+                    .cloned()
+            })
     }
 
     // ------------------------------------------------------------------- UI
@@ -200,13 +220,25 @@ impl DnsChanger {
             ui.horizontal(|ui| {
                 icons::show(ui, "network", 16.0, p.accent);
                 ui.add_space(2.0);
-                ui.label(RichText::new("Current configuration").font(font(14.0, "semibold")).color(p.text));
+                ui.label(
+                    RichText::new("Current configuration")
+                        .font(font(14.0, "semibold"))
+                        .color(p.text),
+                );
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                     let servers = dns::current_servers();
                     ui::badge(
                         ui,
-                        if servers.is_empty() { "Automatic (DHCP)" } else { "Custom DNS" },
-                        if servers.is_empty() { p.muted } else { p.success },
+                        if servers.is_empty() {
+                            "Automatic (DHCP)"
+                        } else {
+                            "Custom DNS"
+                        },
+                        if servers.is_empty() {
+                            p.muted
+                        } else {
+                            p.success
+                        },
                     );
                     if dns::is_elevated() {
                         ui::badge(ui, "Administrator", p.accent);
@@ -217,7 +249,9 @@ impl DnsChanger {
 
             let servers = dns::current_servers();
             if servers.is_empty() {
-                ui.label(RichText::new("DNS is provided by your router or DHCP server.").color(p.muted));
+                ui.label(
+                    RichText::new("DNS is provided by your router or DHCP server.").color(p.muted),
+                );
             } else {
                 ui.horizontal_wrapped(|ui| {
                     for server in &servers {
@@ -230,9 +264,18 @@ impl DnsChanger {
             if let Some((ok, message)) = &self.status {
                 ui.add_space(6.0);
                 ui.horizontal(|ui| {
-                    icons::show(ui, if *ok { "circle-check" } else { "alert-circle" }, 14.0, if *ok { p.success } else { p.danger });
+                    icons::show(
+                        ui,
+                        if *ok { "circle-check" } else { "alert-circle" },
+                        14.0,
+                        if *ok { p.success } else { p.danger },
+                    );
                     ui.add_space(2.0);
-                    ui.label(RichText::new(message).font(font(12.0, "medium")).color(if *ok { p.success } else { p.danger }));
+                    ui.label(
+                        RichText::new(message)
+                            .font(font(12.0, "medium"))
+                            .color(if *ok { p.success } else { p.danger }),
+                    );
                 });
             }
 
@@ -256,7 +299,17 @@ impl DnsChanger {
                 }
                 ui.add_space(6.0);
                 let flushing = self.flush_job.is_running();
-                if ui::secondary_button(ui, if flushing { "Flushing..." } else { "Flush DNS cache" }).clicked() && !flushing {
+                if ui::secondary_button(
+                    ui,
+                    if flushing {
+                        "Flushing..."
+                    } else {
+                        "Flush DNS cache"
+                    },
+                )
+                .clicked()
+                    && !flushing
+                {
                     let egui_ctx = ctx.egui.clone();
                     self.flush_job = Job::spawn(&egui_ctx, dns::flush);
                 }
@@ -274,7 +327,11 @@ impl DnsChanger {
             ui.horizontal(|ui| {
                 icons::show(ui, "bookmark", 16.0, p.accent);
                 ui.add_space(2.0);
-                ui.label(RichText::new("Saved profiles").font(font(14.0, "semibold")).color(p.text));
+                ui.label(
+                    RichText::new("Saved profiles")
+                        .font(font(14.0, "semibold"))
+                        .color(p.text),
+                );
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                     if ui::secondary_button(ui, "New profile").clicked() {
                         self.show_new = !self.show_new;
@@ -303,12 +360,19 @@ impl DnsChanger {
                     ui.painter().rect_filled(
                         rect,
                         crate::theme::rounding(crate::theme::radius()),
-                        if selected { p.accent_soft() } else { p.card_hover },
+                        if selected {
+                            p.accent_soft()
+                        } else {
+                            p.card_hover
+                        },
                     );
                 }
                 icons::paint_at(
                     ui,
-                    egui::Rect::from_min_size(egui::pos2(rect.left() + 12.0, rect.center().y - 8.0), egui::vec2(16.0, 16.0)),
+                    egui::Rect::from_min_size(
+                        egui::pos2(rect.left() + 12.0, rect.center().y - 8.0),
+                        egui::vec2(16.0, 16.0),
+                    ),
                     "server",
                     if selected { p.accent } else { p.muted },
                 );
@@ -335,14 +399,30 @@ impl DnsChanger {
                 // Row actions
                 let mut x = rect.right() - 30.0;
                 let mut action = |ui: &mut Ui, icon: &str, tooltip: &str| -> bool {
-                    let button_rect = egui::Rect::from_min_size(egui::pos2(x, rect.center().y - 14.0), egui::vec2(28.0, 28.0));
+                    let button_rect = egui::Rect::from_min_size(
+                        egui::pos2(x, rect.center().y - 14.0),
+                        egui::vec2(28.0, 28.0),
+                    );
                     x -= 30.0;
-                    let response = ui.interact(button_rect, egui::Id::new((profile.id.as_str(), icon)), egui::Sense::click());
+                    let response = ui.interact(
+                        button_rect,
+                        egui::Id::new((profile.id.as_str(), icon)),
+                        egui::Sense::click(),
+                    );
                     let response = response.on_hover_cursor(egui::CursorIcon::PointingHand);
                     if response.hovered() {
-                        ui.painter().rect_filled(button_rect, crate::theme::rounding(6), p.card_hover);
+                        ui.painter().rect_filled(
+                            button_rect,
+                            crate::theme::rounding(6),
+                            p.card_hover,
+                        );
                     }
-                    icons::paint_at(ui, button_rect.shrink(7.0), icon, if response.hovered() { p.text } else { p.muted });
+                    icons::paint_at(
+                        ui,
+                        button_rect.shrink(7.0),
+                        icon,
+                        if response.hovered() { p.text } else { p.muted },
+                    );
                     response.on_hover_text(tooltip).clicked()
                 };
                 if !profile.builtin && action(ui, "trash", "Delete profile") {
@@ -375,7 +455,11 @@ impl DnsChanger {
                 ui.add_space(6.0);
                 ui::soft_separator(ui);
                 ui.add_space(6.0);
-                ui.label(RichText::new("Edit profile").font(font(12.0, "semibold")).color(p.muted));
+                ui.label(
+                    RichText::new("Edit profile")
+                        .font(font(12.0, "semibold"))
+                        .color(p.muted),
+                );
                 ui.add_space(4.0);
                 profile_fields(ui, &mut draft);
                 ui.add_space(6.0);
@@ -383,7 +467,13 @@ impl DnsChanger {
                     if ui::primary_button(ui, "Save").clicked() {
                         if draft.name.trim().is_empty() || draft.primary.trim().is_empty() {
                             ctx.toasts.warning("Name and primary server are required");
-                        } else if let Some(slot) = ctx.config.dns.profiles.iter_mut().find(|p| p.id == draft.id) {
+                        } else if let Some(slot) = ctx
+                            .config
+                            .dns
+                            .profiles
+                            .iter_mut()
+                            .find(|p| p.id == draft.id)
+                        {
                             *slot = draft.clone();
                             self.editing = None;
                             ctx.toasts.success("Profile updated");
@@ -405,7 +495,11 @@ impl DnsChanger {
             .rounding(crate::theme::rounding(crate::theme::radius()))
             .inner_margin(egui::Margin::same(12.0))
             .show(ui, |ui| {
-                ui.label(RichText::new("New profile").font(font(12.0, "semibold")).color(p.muted));
+                ui.label(
+                    RichText::new("New profile")
+                        .font(font(12.0, "semibold"))
+                        .color(p.muted),
+                );
                 ui.add_space(4.0);
                 profile_fields(ui, &mut self.new_profile);
                 ui.add_space(6.0);
@@ -415,11 +509,18 @@ impl DnsChanger {
                         if draft.name.trim().is_empty() || draft.primary.trim().is_empty() {
                             ctx.toasts.warning("Name and primary server are required");
                         } else if draft.primary.parse::<std::net::IpAddr>().is_err() {
-                            ctx.toasts.warning("Primary server must be a valid IP address");
+                            ctx.toasts
+                                .warning("Primary server must be a valid IP address");
                         } else {
                             let id = format!(
                                 "custom-{}",
-                                draft.name.to_lowercase().replace(' ', "-").chars().filter(|c| c.is_alphanumeric() || *c == '-').collect::<String>()
+                                draft
+                                    .name
+                                    .to_lowercase()
+                                    .replace(' ', "-")
+                                    .chars()
+                                    .filter(|c| c.is_alphanumeric() || *c == '-')
+                                    .collect::<String>()
                             );
                             let mut profile = draft;
                             profile.id = id;
@@ -450,15 +551,28 @@ impl DnsChanger {
             ui.horizontal(|ui| {
                 icons::show(ui, "cable", 16.0, p.accent);
                 ui.add_space(2.0);
-                ui.label(RichText::new("Adapters").font(font(14.0, "semibold")).color(p.text));
+                ui.label(
+                    RichText::new("Adapters")
+                        .font(font(14.0, "semibold"))
+                        .color(p.text),
+                );
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                    ui.label(RichText::new("none selected = every connected adapter").font(font(11.0, "medium")).color(p.faint));
+                    ui.label(
+                        RichText::new("none selected = every connected adapter")
+                            .font(font(11.0, "medium"))
+                            .color(p.faint),
+                    );
                 });
             });
             ui.add_space(8.0);
 
             if self.adapters.is_empty() {
-                ui::empty_state(ui, "cable", "No adapters found", "Refresh to read the network configuration");
+                ui::empty_state(
+                    ui,
+                    "cable",
+                    "No adapters found",
+                    "Refresh to read the network configuration",
+                );
                 return;
             }
 
@@ -477,13 +591,29 @@ impl DnsChanger {
                             ui.label(RichText::new(&adapter.name).color(p.text));
                             ui::badge(
                                 ui,
-                                if adapter.connected { "connected" } else { "offline" },
-                                if adapter.connected { p.success } else { p.faint },
+                                if adapter.connected {
+                                    "connected"
+                                } else {
+                                    "offline"
+                                },
+                                if adapter.connected {
+                                    p.success
+                                } else {
+                                    p.faint
+                                },
                             );
                         });
-                        let servers = if adapter.servers.is_empty() { "automatic".to_string() } else { adapter.servers.join(", ") };
+                        let servers = if adapter.servers.is_empty() {
+                            "automatic".to_string()
+                        } else {
+                            adapter.servers.join(", ")
+                        };
                         ui.label(RichText::new(servers).font(mono(11.0)).color(p.muted));
-                        let source = if adapter.dhcp { "DNS from DHCP" } else { "static DNS" };
+                        let source = if adapter.dhcp {
+                            "DNS from DHCP"
+                        } else {
+                            "static DNS"
+                        };
                         let addresses = if adapter.addresses.is_empty() {
                             "no address".to_string()
                         } else {
@@ -507,10 +637,24 @@ impl DnsChanger {
             ui.horizontal(|ui| {
                 icons::show(ui, "gauge", 16.0, p.accent);
                 ui.add_space(2.0);
-                ui.label(RichText::new("Latency benchmark").font(font(14.0, "semibold")).color(p.text));
+                ui.label(
+                    RichText::new("Latency benchmark")
+                        .font(font(14.0, "semibold"))
+                        .color(p.text),
+                );
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                     let running = self.benchmark_job.is_running();
-                    if ui::primary_button(ui, if running { "Testing..." } else { "Test all profiles" }).clicked() && !running {
+                    if ui::primary_button(
+                        ui,
+                        if running {
+                            "Testing..."
+                        } else {
+                            "Test all profiles"
+                        },
+                    )
+                    .clicked()
+                        && !running
+                    {
                         self.benchmark(ctx);
                     }
                 });
@@ -523,7 +667,10 @@ impl DnsChanger {
             ui.add_space(8.0);
 
             if self.results.is_empty() {
-                ui.label(RichText::new("Run the test to find the fastest resolver for your connection.").color(p.faint));
+                ui.label(
+                    RichText::new("Run the test to find the fastest resolver for your connection.")
+                        .color(p.faint),
+                );
                 return;
             }
 
@@ -538,32 +685,46 @@ impl DnsChanger {
             rows.sort_by(|a, b| {
                 let left = a.1.unwrap_or(f32::MAX);
                 let right = b.1.unwrap_or(f32::MAX);
-                left.partial_cmp(&right).unwrap_or(std::cmp::Ordering::Equal)
+                left.partial_cmp(&right)
+                    .unwrap_or(std::cmp::Ordering::Equal)
             });
 
             for (id, ms) in rows {
-                let Some(profile) = ctx.config.dns.profiles.iter().find(|p| p.id == id) else { continue };
+                let Some(profile) = ctx.config.dns.profiles.iter().find(|p| p.id == id) else {
+                    continue;
+                };
                 let is_best = best.as_deref() == Some(id.as_str());
                 ui.horizontal(|ui| {
-                    icons::show(ui, if is_best { "zap" } else { "server" }, 14.0, if is_best { p.success } else { p.muted });
+                    icons::show(
+                        ui,
+                        if is_best { "zap" } else { "server" },
+                        14.0,
+                        if is_best { p.success } else { p.muted },
+                    );
                     ui.add_space(2.0);
                     ui.label(RichText::new(&profile.name).color(p.text));
-                    ui.label(RichText::new(&profile.primary).font(mono(11.0)).color(p.muted));
-                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                        match ms {
-                            Some(ms) => {
-                                ui.label(
-                                    RichText::new(format!("{ms:.0} ms"))
-                                        .font(font(13.0, "semibold"))
-                                        .color(if is_best { p.success } else { p.text }),
-                                );
-                                let fraction = (ms / 250.0).clamp(0.02, 1.0);
-                                ui.add_sized(egui::vec2(70.0, 6.0), egui::Label::new(""));
-                                ui::progress_bar(ui, fraction, if is_best { p.success } else { p.accent });
-                            }
-                            None => {
-                                ui.label(RichText::new("no answer").color(p.danger));
-                            }
+                    ui.label(
+                        RichText::new(&profile.primary)
+                            .font(mono(11.0))
+                            .color(p.muted),
+                    );
+                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| match ms {
+                        Some(ms) => {
+                            ui.label(
+                                RichText::new(format!("{ms:.0} ms"))
+                                    .font(font(13.0, "semibold"))
+                                    .color(if is_best { p.success } else { p.text }),
+                            );
+                            let fraction = (ms / 250.0).clamp(0.02, 1.0);
+                            ui.add_sized(egui::vec2(70.0, 6.0), egui::Label::new(""));
+                            ui::progress_bar(
+                                ui,
+                                fraction,
+                                if is_best { p.success } else { p.accent },
+                            );
+                        }
+                        None => {
+                            ui.label(RichText::new("no answer").color(p.danger));
                         }
                     });
                 });
@@ -573,7 +734,8 @@ impl DnsChanger {
             ui.add_space(6.0);
             ui.horizontal(|ui| {
                 if let Some(profile) = self.best_profile(ctx) {
-                    if ui::primary_button(ui, &format!("Use fastest ({})", profile.name)).clicked() {
+                    if ui::primary_button(ui, &format!("Use fastest ({})", profile.name)).clicked()
+                    {
                         self.apply(ctx, profile);
                     }
                 }
@@ -589,24 +751,57 @@ fn profile_fields(ui: &mut Ui, profile: &mut DnsProfile) {
     let p = palette();
     let field = |ui: &mut Ui, label: &str, value: &mut String, hint: &str| {
         ui.horizontal(|ui| {
-            ui.add_sized(egui::vec2(90.0, 22.0), egui::Label::new(RichText::new(label).font(font(12.0, "medium")).color(p.muted)));
-            ui.add(egui::TextEdit::singleline(value).hint_text(hint).desired_width(ui.available_width()));
+            ui.add_sized(
+                egui::vec2(90.0, 22.0),
+                egui::Label::new(
+                    RichText::new(label)
+                        .font(font(12.0, "medium"))
+                        .color(p.muted),
+                ),
+            );
+            ui.add(
+                egui::TextEdit::singleline(value)
+                    .hint_text(hint)
+                    .desired_width(ui.available_width()),
+            );
         });
     };
     field(ui, "Name", &mut profile.name, "My resolver");
     field(ui, "Primary", &mut profile.primary, "1.1.1.1");
-    field(ui, "Secondary", &mut profile.secondary, "1.0.0.1 (optional)");
+    field(
+        ui,
+        "Secondary",
+        &mut profile.secondary,
+        "1.0.0.1 (optional)",
+    );
     field(ui, "Notes", &mut profile.notes, "Short description");
 }
 
 impl Tool for DnsChanger {
     fn info(&self) -> ToolInfo {
-        ToolInfo::new("dns-changer", "DNS Changer", "Switch, benchmark and flush DNS servers", "network", Tab::Network)
-            .with_keywords(&["dns", "nameserver", "flush", "shecan", "cloudflare", "google dns"])
+        ToolInfo::new(
+            "dns-changer",
+            "DNS Changer",
+            "Switch, benchmark and flush DNS servers",
+            "network",
+            Tab::Network,
+        )
+        .with_keywords(&[
+            "dns",
+            "nameserver",
+            "flush",
+            "shecan",
+            "cloudflare",
+            "google dns",
+        ])
     }
 
     fn ui(&mut self, ui: &mut Ui, ctx: &mut ToolCtx) {
-        if self.last_refresh.map(|t| t.elapsed() > Duration::from_secs(3)).unwrap_or(true) {
+        if self
+            .last_refresh
+            .map(|t| t.elapsed() > Duration::from_secs(3))
+            .unwrap_or(true)
+        {
             self.refresh();
         }
         self.poll_jobs(ctx);
@@ -617,13 +812,20 @@ impl Tool for DnsChanger {
 
             let wide = ui.available_width() > 860.0;
             if wide {
-                ui.columns(2, |columns| {
-                    let left = &mut columns[0];
-                    self.profiles_card(left, ctx);
-                    let right = &mut columns[1];
-                    self.adapters_card(right);
-                    right.add_space(12.0);
-                    self.benchmark_card(right, ctx);
+                ui::split_columns(ui, 2, |column, index| match index {
+                    0 => {
+                        self.profiles_card(column, ctx);
+                    }
+
+                    1 => {
+                        self.adapters_card(column);
+
+                        column.add_space(12.0);
+
+                        self.benchmark_card(column, ctx);
+                    }
+
+                    _ => {}
                 });
             } else {
                 self.profiles_card(ui, ctx);

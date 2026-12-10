@@ -75,8 +75,8 @@ fn start_click_hook() {
     std::thread::spawn(|| unsafe {
         use windows::Win32::Foundation::{HINSTANCE, HWND, LPARAM, LRESULT, WPARAM};
         use windows::Win32::UI::WindowsAndMessaging::{
-            CallNextHookEx, DispatchMessageW, PeekMessageW, SetWindowsHookExW, TranslateMessage, UnhookWindowsHookEx, HHOOK,
-            HOOKPROC, MSG, PM_REMOVE, WH_MOUSE_LL, WM_LBUTTONDOWN,
+            CallNextHookEx, DispatchMessageW, PeekMessageW, SetWindowsHookExW, TranslateMessage,
+            UnhookWindowsHookEx, HHOOK, HOOKPROC, MSG, PM_REMOVE, WH_MOUSE_LL, WM_LBUTTONDOWN,
         };
 
         unsafe extern "system" fn mouse_proc(code: i32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
@@ -141,7 +141,11 @@ fn to_hsl(color: Color32) -> (f32, f32, f32) {
         return (0.0, 0.0, lightness * 100.0);
     }
     let saturation = delta / (1.0 - (2.0 * lightness - 1.0).abs()).max(f32::EPSILON);
-    (hue_of(r, g, b, max, delta), saturation * 100.0, lightness * 100.0)
+    (
+        hue_of(r, g, b, max, delta),
+        saturation * 100.0,
+        lightness * 100.0,
+    )
 }
 
 /// Hue, saturation and value. Hue in degrees, the rest in percent.
@@ -166,7 +170,12 @@ fn to_cmyk(color: Color32) -> (f32, f32, f32, f32) {
         return (0.0, 0.0, 0.0, 100.0);
     }
     let scale = 1.0 - key;
-    ((1.0 - r - key) / scale * 100.0, (1.0 - g - key) / scale * 100.0, (1.0 - b - key) / scale * 100.0, key * 100.0)
+    (
+        (1.0 - r - key) / scale * 100.0,
+        (1.0 - g - key) / scale * 100.0,
+        (1.0 - b - key) / scale * 100.0,
+        key * 100.0,
+    )
 }
 
 fn from_hsl(hue: f32, saturation: f32, lightness: f32) -> Color32 {
@@ -177,7 +186,11 @@ fn from_hsl(hue: f32, saturation: f32, lightness: f32) -> Color32 {
         let value = (l * 255.0).round().clamp(0.0, 255.0) as u8;
         return Color32::from_rgb(value, value, value);
     }
-    let q = if l < 0.5 { l * (1.0 + s) } else { l + s - l * s };
+    let q = if l < 0.5 {
+        l * (1.0 + s)
+    } else {
+        l + s - l * s
+    };
     let p = 2.0 * l - q;
     let channel = |t: f32| -> u8 {
         let mut t = t;
@@ -211,7 +224,11 @@ fn parse_hex(text: &str) -> Option<Color32> {
         return None;
     }
     let value = u32::from_str_radix(&expanded, 16).ok()?;
-    Some(Color32::from_rgb((value >> 16) as u8, ((value >> 8) & 0xff) as u8, (value & 0xff) as u8))
+    Some(Color32::from_rgb(
+        (value >> 16) as u8,
+        ((value >> 8) & 0xff) as u8,
+        (value & 0xff) as u8,
+    ))
 }
 
 fn hex_of(color: Color32) -> String {
@@ -265,7 +282,11 @@ impl Default for ColorPicker {
             grid: Vec::new(),
             palette: Vec::new(),
             note: None,
-            confirm_clear: ui::Confirm::new("Clear palette", "Remove every saved colour from the palette?").with_yes("Clear"),
+            confirm_clear: ui::Confirm::new(
+                "Clear palette",
+                "Remove every saved colour from the palette?",
+            )
+            .with_yes("Clear"),
         }
     }
 }
@@ -322,7 +343,10 @@ impl ColorPicker {
             self.note = Some("The cursor position is not available on this platform.".to_string());
         }
 
-        let armed = self.pick_started.map(|start| start.elapsed() >= ARM_DELAY).unwrap_or(false);
+        let armed = self
+            .pick_started
+            .map(|start| start.elapsed() >= ARM_DELAY)
+            .unwrap_or(false);
         let egui_click = ctx.egui.input(|input| input.pointer.any_pressed());
         let hook_click = HOOK_CLICK.swap(false, Ordering::Relaxed);
         let escape = ctx.egui.input(|input| input.key_pressed(egui::Key::Escape));
@@ -343,7 +367,8 @@ impl ColorPicker {
     fn swatch(ui: &mut Ui, rect: Rect, color: Color32) {
         let p = palette();
         ui.painter().rect_filled(rect, theme::rounding(6), color);
-        ui.painter().rect_stroke(rect, theme::rounding(6), Stroke::new(1.0_f32, p.border));
+        ui.painter()
+            .rect_stroke(rect, theme::rounding(6), Stroke::new(1.0_f32, p.border));
     }
 
     fn value_row(ui: &mut Ui, label: &str, value: &str) {
@@ -373,7 +398,10 @@ impl ColorPicker {
             if self.picking {
                 ui.horizontal(|ui| {
                     icons::show(ui, "pipette", 16.0, p.accent);
-                    ui.label(RichText::new("Picking: click anywhere to capture, Escape cancels").color(p.text));
+                    ui.label(
+                        RichText::new("Picking: click anywhere to capture, Escape cancels")
+                            .color(p.text),
+                    );
                 });
                 ui.add_space(6.0);
                 let shown = self.hover.unwrap_or(self.color);
@@ -389,20 +417,40 @@ impl ColorPicker {
                             for column in 0..ZOOM {
                                 let index = (row * ZOOM + column) as usize;
                                 let color = self.grid.get(index).copied().unwrap_or(Color32::BLACK);
-                                let min = Pos2::new(grid_rect.left() + column as f32 * cell, grid_rect.top() + row as f32 * cell);
+                                let min = Pos2::new(
+                                    grid_rect.left() + column as f32 * cell,
+                                    grid_rect.top() + row as f32 * cell,
+                                );
                                 let cell_rect = Rect::from_min_size(min, Vec2::splat(cell));
-                                ui.painter().rect_filled(cell_rect, theme::rounding(0), color);
+                                ui.painter()
+                                    .rect_filled(cell_rect, theme::rounding(0), color);
                                 if row == ZOOM / 2 && column == ZOOM / 2 {
-                                    ui.painter().rect_stroke(cell_rect, theme::rounding(0), Stroke::new(2.0_f32, p.text));
+                                    ui.painter().rect_stroke(
+                                        cell_rect,
+                                        theme::rounding(0),
+                                        Stroke::new(2.0_f32, p.text),
+                                    );
                                 }
                             }
                         }
                     }
-                    ui.painter().rect_stroke(grid_rect, theme::rounding(4), Stroke::new(1.0_f32, p.border));
+                    ui.painter().rect_stroke(
+                        grid_rect,
+                        theme::rounding(4),
+                        Stroke::new(1.0_f32, p.border),
+                    );
                     ui.add_space(8.0);
                     ui.vertical(|ui| {
-                        ui.label(RichText::new(format!("Cursor: {}, {}", self.cursor.0, self.cursor.1)).font(theme::mono(12.0)).color(p.muted));
-                        ui.label(RichText::new(hex_of(shown)).font(theme::mono(14.0)).color(p.text));
+                        ui.label(
+                            RichText::new(format!("Cursor: {}, {}", self.cursor.0, self.cursor.1))
+                                .font(theme::mono(12.0))
+                                .color(p.muted),
+                        );
+                        ui.label(
+                            RichText::new(hex_of(shown))
+                                .font(theme::mono(14.0))
+                                .color(p.text),
+                        );
                         if ui::secondary_button(ui, "Cancel").clicked() {
                             self.stop_picking();
                         }
@@ -445,7 +493,11 @@ impl ColorPicker {
                 Self::swatch(ui, rect, self.color);
                 ui.add_space(8.0);
                 ui.vertical(|ui| {
-                    ui.label(RichText::new("HEX").font(font(12.0, "medium")).color(p.muted));
+                    ui.label(
+                        RichText::new("HEX")
+                            .font(font(12.0, "medium"))
+                            .color(p.muted),
+                    );
                     let response = ui.add(
                         egui::TextEdit::singleline(&mut self.hex_input)
                             .desired_width(140.0)
@@ -467,7 +519,10 @@ impl ColorPicker {
             for (index, name) in ["Red", "Green", "Blue"].iter().enumerate() {
                 ui.horizontal(|ui| {
                     ui.label(RichText::new(*name).color(p.muted));
-                    if ui.add(egui::Slider::new(&mut rgb[index], 0..=255)).changed() {
+                    if ui
+                        .add(egui::Slider::new(&mut rgb[index], 0..=255))
+                        .changed()
+                    {
                         changed = true;
                     }
                 });
@@ -503,13 +558,32 @@ impl ColorPicker {
             ui.add_space(6.0);
             Self::value_row(ui, "HEX", &hex_of(color));
             ui::soft_separator(ui);
-            Self::value_row(ui, "RGB", &format!("rgb({}, {}, {})", color.r(), color.g(), color.b()));
+            Self::value_row(
+                ui,
+                "RGB",
+                &format!("rgb({}, {}, {})", color.r(), color.g(), color.b()),
+            );
             ui::soft_separator(ui);
-            Self::value_row(ui, "HSL", &format!("hsl({:.0}, {:.0}%, {:.0}%)", hsl_h, hsl_s, hsl_l));
+            Self::value_row(
+                ui,
+                "HSL",
+                &format!("hsl({:.0}, {:.0}%, {:.0}%)", hsl_h, hsl_s, hsl_l),
+            );
             ui::soft_separator(ui);
-            Self::value_row(ui, "HSV", &format!("hsv({:.0}, {:.0}%, {:.0}%)", hsv_h, hsv_s, hsv_v));
+            Self::value_row(
+                ui,
+                "HSV",
+                &format!("hsv({:.0}, {:.0}%, {:.0}%)", hsv_h, hsv_s, hsv_v),
+            );
             ui::soft_separator(ui);
-            Self::value_row(ui, "CMYK", &format!("cmyk({:.0}%, {:.0}%, {:.0}%, {:.0}%)", cyan, magenta, yellow, key));
+            Self::value_row(
+                ui,
+                "CMYK",
+                &format!(
+                    "cmyk({:.0}%, {:.0}%, {:.0}%, {:.0}%)",
+                    cyan, magenta, yellow, key
+                ),
+            );
             ui.add_space(4.0);
             ui.label(
                 RichText::new("Click the copy button to put a value on the clipboard.")
@@ -525,7 +599,10 @@ impl ColorPicker {
         ui::card(ui, |ui| {
             ui::card_title(ui, "Contrast");
             ui.add_space(6.0);
-            for (name, background) in [("Black text", Color32::BLACK), ("White text", Color32::WHITE)] {
+            for (name, background) in [
+                ("Black text", Color32::BLACK),
+                ("White text", Color32::WHITE),
+            ] {
                 let ratio = contrast_ratio(color, background);
                 ui.horizontal(|ui| {
                     let (rect, _) = ui.allocate_exact_size(Vec2::new(64.0, 26.0), Sense::hover());
@@ -550,7 +627,11 @@ impl ColorPicker {
                             ("Fail", p.danger)
                         };
                         ui::badge(ui, level.0, level.1);
-                        ui.label(RichText::new(format!("{ratio:.2}:1")).font(theme::mono(12.0)).color(p.text));
+                        ui.label(
+                            RichText::new(format!("{ratio:.2}:1"))
+                                .font(theme::mono(12.0))
+                                .color(p.text),
+                        );
                     });
                 });
                 ui.add_space(4.0);
@@ -579,8 +660,10 @@ impl ColorPicker {
                 ui.horizontal(|ui| {
                     ui.label(RichText::new(name).color(p.muted));
                     ui.add_space(6.0);
-                    let (base, base_response) = ui.allocate_exact_size(Vec2::new(34.0, 26.0), Sense::click());
-                    let base_response = base_response.on_hover_cursor(egui::CursorIcon::PointingHand);
+                    let (base, base_response) =
+                        ui.allocate_exact_size(Vec2::new(34.0, 26.0), Sense::click());
+                    let base_response =
+                        base_response.on_hover_cursor(egui::CursorIcon::PointingHand);
                     Self::swatch(ui, base, self.color);
                     if base_response.clicked() {
                         picked = Some(self.color);
@@ -588,7 +671,8 @@ impl ColorPicker {
                     base_response.on_hover_text(hex_of(self.color));
                     for offset in offsets.iter() {
                         let color = from_hsl(hue + offset, saturation, lightness);
-                        let (rect, response) = ui.allocate_exact_size(Vec2::new(34.0, 26.0), Sense::click());
+                        let (rect, response) =
+                            ui.allocate_exact_size(Vec2::new(34.0, 26.0), Sense::click());
                         let response = response.on_hover_cursor(egui::CursorIcon::PointingHand);
                         Self::swatch(ui, rect, color);
                         if response.clicked() {
@@ -634,14 +718,18 @@ impl ColorPicker {
             });
             ui.add_space(6.0);
             if self.palette.is_empty() {
-                ui.label(RichText::new("Captured colours are stored here for this session.").color(p.muted));
+                ui.label(
+                    RichText::new("Captured colours are stored here for this session.")
+                        .color(p.muted),
+                );
                 return;
             }
             let mut chosen: Option<Color32> = None;
             let mut remove: Option<usize> = None;
             ui.horizontal_wrapped(|ui| {
                 for (index, color) in self.palette.iter().enumerate() {
-                    let (rect, response) = ui.allocate_exact_size(Vec2::new(34.0, 26.0), Sense::click());
+                    let (rect, response) =
+                        ui.allocate_exact_size(Vec2::new(34.0, 26.0), Sense::click());
                     let response = response.on_hover_cursor(egui::CursorIcon::PointingHand);
                     Self::swatch(ui, rect, *color);
                     if response.clicked() {
@@ -650,7 +738,10 @@ impl ColorPicker {
                     if response.secondary_clicked() {
                         remove = Some(index);
                     }
-                    response.on_hover_text(format!("{}\nClick to use, right click to remove", hex_of(*color)));
+                    response.on_hover_text(format!(
+                        "{}\nClick to use, right click to remove",
+                        hex_of(*color)
+                    ));
                 }
             });
             if let Some(color) = chosen {
@@ -667,8 +758,14 @@ impl ColorPicker {
 
 impl Tool for ColorPicker {
     fn info(&self) -> ToolInfo {
-        ToolInfo::new("color-picker", "Color Picker", "Pick colours from the screen and convert formats", "pipette", Tab::More)
-            .with_keywords(&["color", "hex", "rgb", "hsl", "eyedropper"])
+        ToolInfo::new(
+            "color-picker",
+            "Color Picker",
+            "Pick colours from the screen and convert formats",
+            "pipette",
+            Tab::More,
+        )
+        .with_keywords(&["color", "hex", "rgb", "hsl", "eyedropper"])
     }
 
     fn ui(&mut self, ui: &mut Ui, ctx: &mut ToolCtx) {
@@ -685,16 +782,28 @@ impl Tool for ColorPicker {
         ui::scroll_area(ui, "color_picker", |ui| {
             let wide = ui.available_width() > 700.0;
             if wide {
-                ui.columns(2, |columns| {
-                    let (left, right) = columns.split_at_mut(1);
-                    self.pick_card(&mut left[0], ctx);
-                    self.color_card(&mut right[0]);
+                ui::split_columns(ui, 2, |column, index| match index {
+                    0 => {
+                        self.pick_card(column, ctx);
+                    }
+
+                    1 => {
+                        self.color_card(column);
+                    }
+
+                    _ => {}
                 });
                 ui.add_space(10.0);
-                ui.columns(2, |columns| {
-                    let (left, right) = columns.split_at_mut(1);
-                    self.values_card(&mut left[0]);
-                    self.contrast_card(&mut right[0]);
+                ui::split_columns(ui, 2, |column, index| match index {
+                    0 => {
+                        self.values_card(column);
+                    }
+
+                    1 => {
+                        self.contrast_card(column);
+                    }
+
+                    _ => {}
                 });
             } else {
                 self.pick_card(ui, ctx);

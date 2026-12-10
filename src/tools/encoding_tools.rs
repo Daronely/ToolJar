@@ -177,7 +177,8 @@ fn decode_binary(input: &str) -> Result<String, String> {
         if !token.chars().all(|c| c == '0' || c == '1') {
             return Err(format!("'{token}' contains characters other than 0 and 1"));
         }
-        let value = u8::from_str_radix(token, 2).map_err(|err| format!("'{token}' is not a byte: {err}"))?;
+        let value = u8::from_str_radix(token, 2)
+            .map_err(|err| format!("'{token}' is not a byte: {err}"))?;
         bytes.push(value);
     }
     if bytes.is_empty() {
@@ -260,7 +261,10 @@ fn encode(codec: Codec, input: &str) -> Result<String, String> {
 
 fn decode(codec: Codec, input: &str) -> Result<String, String> {
     if codec.one_way() {
-        return Err(format!("{} is a one way hash, it cannot be decoded.", codec.label()));
+        return Err(format!(
+            "{} is a one way hash, it cannot be decoded.",
+            codec.label()
+        ));
     }
     match codec {
         Codec::Base64 => decode_base64(input),
@@ -274,7 +278,9 @@ fn decode(codec: Codec, input: &str) -> Result<String, String> {
         Codec::Html => Ok(html_escape::decode_html_entities(input).to_string()),
         Codec::Binary => decode_binary(input),
         Codec::Ascii => decode_ascii(input),
-        Codec::Md5 | Codec::Sha1 | Codec::Sha256 => Err("This codec cannot be decoded.".to_string()),
+        Codec::Md5 | Codec::Sha1 | Codec::Sha256 => {
+            Err("This codec cannot be decoded.".to_string())
+        }
     }
 }
 
@@ -337,8 +343,14 @@ impl EncodingTools {
 
 impl Tool for EncodingTools {
     fn info(&self) -> ToolInfo {
-        ToolInfo::new("encoding-tools", "Encoding Tools", "Base64, URL, hex and HTML encoding", "binary", Tab::Developer)
-            .with_keywords(&["base64", "url encode", "hex", "html entities", "base32"])
+        ToolInfo::new(
+            "encoding-tools",
+            "Encoding Tools",
+            "Base64, URL, hex and HTML encoding",
+            "binary",
+            Tab::Developer,
+        )
+        .with_keywords(&["base64", "url encode", "hex", "html entities", "base32"])
     }
 
     fn ui(&mut self, ui: &mut Ui, ctx: &mut ToolCtx) {
@@ -417,8 +429,7 @@ impl Tool for EncodingTools {
             ui.label(RichText::new(self.codec.explanation()).color(p.muted));
             if self.codec.one_way() && self.decode_direction {
                 ui.label(
-                    RichText::new("Switch to Encode: a hash cannot be reversed.")
-                        .color(p.warning),
+                    RichText::new("Switch to Encode: a hash cannot be reversed.").color(p.warning),
                 );
             }
         });
@@ -462,52 +473,81 @@ impl Tool for EncodingTools {
         let mut input_changed = false;
 
         if wide {
-            ui.columns(2, |cols| {
-                let left = &mut cols[0];
-                ui::card(left, |ui| {
-                    ui.horizontal(|ui| {
-                        ui::card_title(ui, "Input");
-                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                            if ui::icon_button(ui, "copy", "Copy the input").clicked() {
-                                ui::copy_text(ui, self.input.clone());
-                            }
-                            ui::badge(ui, &format!("{} bytes", self.input.len()), p.muted);
-                        });
-                    });
-                    ui.add_space(4.0);
-                    if ui::code_editor(ui, "enc_input", &mut self.input, height).changed() {
-                        input_changed = true;
-                    }
-                });
+            ui::split_columns(ui, 2, |column, index| match index {
+                0 => {
+                    ui::card(column, |ui| {
+                        ui.horizontal(|ui| {
+                            ui::card_title(ui, "Input");
 
-                let right = &mut cols[1];
-                ui::card(right, |ui| {
-                    ui.horizontal(|ui| {
-                        ui::card_title(ui, "Output");
-                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                            if ui::icon_button(ui, "copy", "Copy the output").clicked() {
-                                if self.output.is_empty() {
-                                    ctx.toasts.warning("There is no output to copy");
-                                } else {
-                                    ui::copy_text(ui, self.output.clone());
-                                    ctx.toasts.success("Copied the output");
-                                }
-                            }
-                            ui::badge(ui, &format!("{} bytes", self.output.len()), p.muted);
+                            ui.with_layout(
+                                egui::Layout::right_to_left(egui::Align::Center),
+                                |ui| {
+                                    if ui::icon_button(ui, "copy", "Copy the input").clicked() {
+                                        ui::copy_text(ui, self.input.clone());
+                                    }
+
+                                    ui::badge(ui, &format!("{} bytes", self.input.len()), p.muted);
+                                },
+                            );
                         });
+
+                        ui.add_space(4.0);
+
+                        if ui::code_editor(ui, "enc_input", &mut self.input, height).changed() {
+                            input_changed = true;
+                        }
                     });
-                    ui.add_space(4.0);
-                    if self.output.is_empty() {
-                        ui::empty_state(ui, "binary", "Nothing to show", "Type or paste text on the left.");
-                    } else {
-                        let mut view = head(
-                            &self.output,
-                            OUTPUT_VIEW_LIMIT,
-                            "\n... shortened for display, the copy button keeps the whole text ...",
-                        );
-                        ui::code_editor(ui, "enc_output", &mut view, height);
-                    }
-                });
+                }
+
+                1 => {
+                    ui::card(column, |ui| {
+                        ui.horizontal(|ui| {
+                            ui::card_title(ui, "Output");
+
+                            ui.with_layout(
+                                egui::Layout::right_to_left(egui::Align::Center),
+                                |ui| {
+                                    if ui::icon_button(ui, "copy", "Copy the output").clicked() {
+                                        if self.output.is_empty() {
+                                            ctx.toasts.warning("There is no output to copy");
+                                        } else {
+                                            ui::copy_text(ui, self.output.clone());
+
+                                            ctx.toasts.success("Copied the output");
+                                        }
+                                    }
+
+                                    ui::badge(ui, &format!("{} bytes", self.output.len()), p.muted);
+                                },
+                            );
+                        });
+
+                        ui.add_space(4.0);
+
+                        if self.output.is_empty() {
+                            ui::empty_state(
+                                ui,
+                                "binary",
+                                "Nothing to show",
+                                "Type or paste text on the left.",
+                            );
+                        } else {
+                            let mut view = head(
+
+                                            &self.output,
+
+                                            OUTPUT_VIEW_LIMIT,
+
+                                            "\n... shortened for display, the copy button keeps the whole text ...",
+
+                                        );
+
+                            ui::code_editor(ui, "enc_output", &mut view, height);
+                        }
+                    });
+                }
+
+                _ => {}
             });
         } else {
             ui::card(ui, |ui| {
@@ -563,7 +603,9 @@ impl Tool for EncodingTools {
         if !self.chain && !self.job.is_running() {
             match self.dirty_since {
                 Some(since) if since.elapsed() >= DEBOUNCE => self.start(ctx.egui),
-                Some(since) => ctx.egui.request_repaint_after(DEBOUNCE.saturating_sub(since.elapsed())),
+                Some(since) => ctx
+                    .egui
+                    .request_repaint_after(DEBOUNCE.saturating_sub(since.elapsed())),
                 None => {}
             }
         }

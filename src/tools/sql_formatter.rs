@@ -256,7 +256,9 @@ fn scan(input: &str, collect: bool) -> Result<String, String> {
             ')' => {
                 depth -= 1;
                 if depth < 0 {
-                    return Err("a closing parenthesis has no matching opening parenthesis".to_string());
+                    return Err(
+                        "a closing parenthesis has no matching opening parenthesis".to_string()
+                    );
                 }
                 pending_space = false;
                 if collect {
@@ -379,7 +381,13 @@ fn head(text: &str, limit: usize, note: &str) -> String {
     out
 }
 
-fn process(input: &str, mode: Mode, indent: IndentChoice, uppercase: bool, dialect: Dialect) -> Result<String, String> {
+fn process(
+    input: &str,
+    mode: Mode,
+    indent: IndentChoice,
+    uppercase: bool,
+    dialect: Dialect,
+) -> Result<String, String> {
     if input.trim().is_empty() {
         return Err("The input is empty.".to_string());
     }
@@ -435,15 +443,23 @@ impl SqlFormatter {
         let indent = self.indent;
         let uppercase = self.uppercase;
         let dialect = self.dialect;
-        self.job = Job::spawn(ctx, move || process(&input, mode, indent, uppercase, dialect));
+        self.job = Job::spawn(ctx, move || {
+            process(&input, mode, indent, uppercase, dialect)
+        });
         self.dirty_since = None;
     }
 }
 
 impl Tool for SqlFormatter {
     fn info(&self) -> ToolInfo {
-        ToolInfo::new("sql-formatter", "SQL Formatter", "Pretty print and minify SQL queries", "database", Tab::Developer)
-            .with_keywords(&["sql", "query", "prettify"])
+        ToolInfo::new(
+            "sql-formatter",
+            "SQL Formatter",
+            "Pretty print and minify SQL queries",
+            "database",
+            Tab::Developer,
+        )
+        .with_keywords(&["sql", "query", "prettify"])
     }
 
     fn ui(&mut self, ui: &mut Ui, ctx: &mut ToolCtx) {
@@ -534,7 +550,9 @@ impl Tool for SqlFormatter {
                                     None => Ok(None),
                                     Some(path) => match std::fs::write(&path, text.as_bytes()) {
                                         Ok(()) => Ok(Some(path.display().to_string())),
-                                        Err(err) => Err(format!("cannot write {}: {err}", path.display())),
+                                        Err(err) => {
+                                            Err(format!("cannot write {}: {err}", path.display()))
+                                        }
                                     },
                                 }
                             });
@@ -549,17 +567,27 @@ impl Tool for SqlFormatter {
                         }
                     }
                     let mut view = self.view;
-                    if ui.selectable_label(view == View::SideBySide, "Side by side").clicked() {
+                    if ui
+                        .selectable_label(view == View::SideBySide, "Side by side")
+                        .clicked()
+                    {
                         view = View::SideBySide;
                     }
-                    if ui.selectable_label(view == View::Tabbed, "Tabbed").clicked() {
+                    if ui
+                        .selectable_label(view == View::Tabbed, "Tabbed")
+                        .clicked()
+                    {
                         view = View::Tabbed;
                     }
                     self.view = view;
                 });
             });
             ui.add_space(4.0);
-            ui.label(RichText::new(self.dialect.note()).font(theme::font(12.0, "medium")).color(p.muted));
+            ui.label(
+                RichText::new(self.dialect.note())
+                    .font(theme::font(12.0, "medium"))
+                    .color(p.muted),
+            );
         });
         if force {
             self.start(ctx.egui);
@@ -601,41 +629,75 @@ impl Tool for SqlFormatter {
 
         match self.view {
             View::SideBySide => {
-                ui.columns(2, |cols| {
-                    let left = &mut cols[0];
-                    ui::card(left, |ui| {
-                        ui.horizontal(|ui| {
-                            ui::card_title(ui, "Input");
-                            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                                ui::badge(ui, &format!("{} bytes", self.input.len()), p.muted);
-                            });
-                        });
-                        ui.add_space(4.0);
-                        if ui::code_editor(ui, "sql_input", &mut self.input, height).changed() {
-                            input_changed = true;
-                        }
-                    });
+                ui::split_columns(ui, 2, |column, index| match index {
+                    0 => {
+                        ui::card(column, |ui| {
+                            ui.horizontal(|ui| {
+                                ui::card_title(ui, "Input");
 
-                    let right = &mut cols[1];
-                    ui::card(right, |ui| {
-                        ui.horizontal(|ui| {
-                            ui::card_title(ui, "Output");
-                            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                                ui::badge(ui, &format!("{} bytes", self.output.len()), p.muted);
+                                ui.with_layout(
+                                    egui::Layout::right_to_left(egui::Align::Center),
+                                    |ui| {
+                                        ui::badge(
+                                            ui,
+                                            &format!("{} bytes", self.input.len()),
+                                            p.muted,
+                                        );
+                                    },
+                                );
                             });
+
+                            ui.add_space(4.0);
+
+                            if ui::code_editor(ui, "sql_input", &mut self.input, height).changed() {
+                                input_changed = true;
+                            }
                         });
-                        ui.add_space(4.0);
-                        if self.output.is_empty() {
-                            ui::empty_state(ui, "database", "Nothing to show", "Write SQL on the left, then press Format.");
-                        } else {
-                            let mut view = head(
-                                &self.output,
-                                OUTPUT_VIEW_LIMIT,
-                                "\n... shortened for display, Copy and Save keep the whole text ...",
-                            );
-                            ui::code_editor(ui, "sql_output", &mut view, height);
-                        }
-                    });
+                    }
+
+                    1 => {
+                        ui::card(column, |ui| {
+                            ui.horizontal(|ui| {
+                                ui::card_title(ui, "Output");
+
+                                ui.with_layout(
+                                    egui::Layout::right_to_left(egui::Align::Center),
+                                    |ui| {
+                                        ui::badge(
+                                            ui,
+                                            &format!("{} bytes", self.output.len()),
+                                            p.muted,
+                                        );
+                                    },
+                                );
+                            });
+
+                            ui.add_space(4.0);
+
+                            if self.output.is_empty() {
+                                ui::empty_state(
+                                    ui,
+                                    "database",
+                                    "Nothing to show",
+                                    "Write SQL on the left, then press Format.",
+                                );
+                            } else {
+                                let mut view = head(
+
+                                                    &self.output,
+
+                                                    OUTPUT_VIEW_LIMIT,
+
+                                                    "\n... shortened for display, Copy and Save keep the whole text ...",
+
+                                                );
+
+                                ui::code_editor(ui, "sql_output", &mut view, height);
+                            }
+                        });
+                    }
+
+                    _ => {}
                 });
             }
             View::Tabbed => {
@@ -645,7 +707,10 @@ impl Tool for SqlFormatter {
                         if ui.selectable_label(pane == Pane::Input, "Input").clicked() {
                             pane = Pane::Input;
                         }
-                        if ui.selectable_label(pane == Pane::Output, "Output").clicked() {
+                        if ui
+                            .selectable_label(pane == Pane::Output, "Output")
+                            .clicked()
+                        {
                             pane = Pane::Output;
                         }
                         self.pane = pane;
@@ -659,7 +724,12 @@ impl Tool for SqlFormatter {
                         }
                         Pane::Output => {
                             if self.output.is_empty() {
-                                ui::empty_state(ui, "database", "Nothing to show", "Switch to Input, write SQL and press Format.");
+                                ui::empty_state(
+                                    ui,
+                                    "database",
+                                    "Nothing to show",
+                                    "Switch to Input, write SQL and press Format.",
+                                );
                             } else {
                                 let mut view = head(
                                     &self.output,
@@ -682,11 +752,14 @@ impl Tool for SqlFormatter {
         if !self.job.is_running() {
             match self.dirty_since {
                 Some(since) if since.elapsed() >= DEBOUNCE => self.start(ctx.egui),
-                Some(since) => ctx.egui.request_repaint_after(DEBOUNCE.saturating_sub(since.elapsed())),
+                Some(since) => ctx
+                    .egui
+                    .request_repaint_after(DEBOUNCE.saturating_sub(since.elapsed())),
                 None => {}
             }
         } else if let Some(since) = self.dirty_since {
-            ctx.egui.request_repaint_after(DEBOUNCE.saturating_sub(since.elapsed()));
+            ctx.egui
+                .request_repaint_after(DEBOUNCE.saturating_sub(since.elapsed()));
         }
     }
 }

@@ -101,7 +101,11 @@ impl Default for ScreenshotTool {
             selected: 0,
             counter: 0,
             error: None,
-            confirm_clear: ui::Confirm::new("Clear gallery", "Remove every capture from this session?").with_yes("Clear"),
+            confirm_clear: ui::Confirm::new(
+                "Clear gallery",
+                "Remove every capture from this session?",
+            )
+            .with_yes("Clear"),
         }
     }
 }
@@ -109,7 +113,8 @@ impl Default for ScreenshotTool {
 #[cfg(windows)]
 pub(crate) fn virtual_screen() -> Option<ScreenRect> {
     use windows::Win32::UI::WindowsAndMessaging::{
-        GetSystemMetrics, SM_CXVIRTUALSCREEN, SM_CYVIRTUALSCREEN, SM_XVIRTUALSCREEN, SM_YVIRTUALSCREEN,
+        GetSystemMetrics, SM_CXVIRTUALSCREEN, SM_CYVIRTUALSCREEN, SM_XVIRTUALSCREEN,
+        SM_YVIRTUALSCREEN,
     };
     unsafe {
         let x = GetSystemMetrics(SM_XVIRTUALSCREEN);
@@ -119,7 +124,12 @@ pub(crate) fn virtual_screen() -> Option<ScreenRect> {
         if width <= 0 || height <= 0 {
             None
         } else {
-            Some(ScreenRect { x, y, width, height })
+            Some(ScreenRect {
+                x,
+                y,
+                width,
+                height,
+            })
         }
     }
 }
@@ -138,7 +148,12 @@ pub(crate) fn primary_screen() -> Option<ScreenRect> {
         if width <= 0 || height <= 0 {
             None
         } else {
-            Some(ScreenRect { x: 0, y: 0, width, height })
+            Some(ScreenRect {
+                x: 0,
+                y: 0,
+                width,
+                height,
+            })
         }
     }
 }
@@ -152,8 +167,9 @@ pub(crate) fn primary_screen() -> Option<ScreenRect> {
 pub(crate) fn capture(region: ScreenRect) -> Result<image::RgbaImage, String> {
     use windows::Win32::Foundation::HWND;
     use windows::Win32::Graphics::Gdi::{
-        BitBlt, CreateCompatibleBitmap, CreateCompatibleDC, DeleteDC, DeleteObject, GetDC, GetDIBits, ReleaseDC, SelectObject,
-        BITMAPINFO, DIB_RGB_COLORS, BI_RGB, CAPTUREBLT, ROP_CODE, SRCCOPY,
+        BitBlt, CreateCompatibleBitmap, CreateCompatibleDC, DeleteDC, DeleteObject, GetDC,
+        GetDIBits, ReleaseDC, SelectObject, BITMAPINFO, BI_RGB, CAPTUREBLT, DIB_RGB_COLORS,
+        ROP_CODE, SRCCOPY,
     };
 
     if region.width <= 0 || region.height <= 0 {
@@ -191,7 +207,8 @@ pub(crate) fn capture(region: ScreenRect) -> Result<image::RgbaImage, String> {
         );
 
         let mut info = BITMAPINFO::default();
-        info.bmiHeader.biSize = std::mem::size_of::<windows::Win32::Graphics::Gdi::BITMAPINFOHEADER>() as u32;
+        info.bmiHeader.biSize =
+            std::mem::size_of::<windows::Win32::Graphics::Gdi::BITMAPINFOHEADER>() as u32;
         info.bmiHeader.biWidth = region.width;
         info.bmiHeader.biHeight = -region.height;
         info.bmiHeader.biPlanes = 1;
@@ -239,7 +256,10 @@ pub(crate) fn capture(_region: ScreenRect) -> Result<image::RgbaImage, String> {
 fn to_screen(ctx: &egui::Context, local: Pos2) -> Option<(i32, i32)> {
     let inner = ctx.input(|input| input.viewport().inner_rect)?;
     let scale = ctx.pixels_per_point();
-    Some((((inner.min.x + local.x) * scale) as i32, ((inner.min.y + local.y) * scale) as i32))
+    Some((
+        ((inner.min.x + local.x) * scale) as i32,
+        ((inner.min.y + local.y) * scale) as i32,
+    ))
 }
 
 /// Shrink an image so that no side exceeds `max_side`.
@@ -251,12 +271,18 @@ fn fit(image: &image::RgbaImage, max_side: u32) -> image::RgbaImage {
     let scale = max_side as f32 / width.max(height) as f32;
     let new_width = ((width as f32 * scale).round() as u32).max(1);
     let new_height = ((height as f32 * scale).round() as u32).max(1);
-    image::imageops::resize(image, new_width, new_height, image::imageops::FilterType::Triangle)
+    image::imageops::resize(
+        image,
+        new_width,
+        new_height,
+        image::imageops::FilterType::Triangle,
+    )
 }
 
 fn texture(ctx: &egui::Context, name: &str, image: &image::RgbaImage) -> egui::TextureHandle {
     let (width, height) = image.dimensions();
-    let color = egui::ColorImage::from_rgba_unmultiplied([width as usize, height as usize], image.as_raw());
+    let color =
+        egui::ColorImage::from_rgba_unmultiplied([width as usize, height as usize], image.as_raw());
     ctx.load_texture(name.to_string(), color, egui::TextureOptions::LINEAR)
 }
 
@@ -266,9 +292,16 @@ impl ScreenshotTool {
         let preview = fit(&image, MAX_TEXTURE_SIDE);
         let thumb = fit(&image, THUMB_SIDE);
         self.counter += 1;
-        let label = format!("{width} x {height}, {}", chrono::Local::now().format("%H:%M:%S"));
+        let label = format!(
+            "{width} x {height}, {}",
+            chrono::Local::now().format("%H:%M:%S")
+        );
         let shot = Shot {
-            texture: texture(ctx.egui, &format!("tooljar-shot-{}", self.counter), &preview),
+            texture: texture(
+                ctx.egui,
+                &format!("tooljar-shot-{}", self.counter),
+                &preview,
+            ),
             thumb: texture(ctx.egui, &format!("tooljar-thumb-{}", self.counter), &thumb),
             image: Arc::new(image),
             label,
@@ -291,7 +324,11 @@ impl ScreenshotTool {
                 }
             });
             ui.add_space(2.0);
-            ui.label(RichText::new(self.mode.hint()).font(font(12.0, "medium")).color(p.muted));
+            ui.label(
+                RichText::new(self.mode.hint())
+                    .font(font(12.0, "medium"))
+                    .color(p.muted),
+            );
             ui.add_space(6.0);
 
             if self.mode == CaptureMode::Delayed {
@@ -309,21 +346,39 @@ impl ScreenshotTool {
                 let size = Vec2::new(ui.available_width().max(120.0), 190.0);
                 let (rect, response) = ui.allocate_exact_size(size, Sense::click_and_drag());
                 area_rect = rect;
-                ui.painter().rect_filled(rect, theme::rounding(theme::radius()), p.input);
-                ui.painter().rect_stroke(rect, theme::rounding(theme::radius()), Stroke::new(1.0_f32, p.border));
+                ui.painter()
+                    .rect_filled(rect, theme::rounding(theme::radius()), p.input);
+                ui.painter().rect_stroke(
+                    rect,
+                    theme::rounding(theme::radius()),
+                    Stroke::new(1.0_f32, p.border),
+                );
                 if response.drag_started() {
                     self.drag_start = response.interact_pointer_pos();
                 }
                 if response.dragged() {
-                    if let (Some(start), Some(current)) = (self.drag_start, response.interact_pointer_pos()) {
-                        let local = Rect::from_two_pos(start, current).translate(-rect.min.to_vec2());
-                        self.selection = Some(local.intersect(Rect::from_min_size(Pos2::ZERO, rect.size())));
+                    if let (Some(start), Some(current)) =
+                        (self.drag_start, response.interact_pointer_pos())
+                    {
+                        let local =
+                            Rect::from_two_pos(start, current).translate(-rect.min.to_vec2());
+                        self.selection =
+                            Some(local.intersect(Rect::from_min_size(Pos2::ZERO, rect.size())));
                     }
                 }
                 if let Some(selection) = self.selection {
-                    let drawn = Rect::from_min_size(rect.min + selection.min.to_vec2(), selection.size());
-                    ui.painter().rect_filled(drawn, theme::rounding(4), p.accent.gamma_multiply(0.18));
-                    ui.painter().rect_stroke(drawn, theme::rounding(4), Stroke::new(1.5_f32, p.accent));
+                    let drawn =
+                        Rect::from_min_size(rect.min + selection.min.to_vec2(), selection.size());
+                    ui.painter().rect_filled(
+                        drawn,
+                        theme::rounding(4),
+                        p.accent.gamma_multiply(0.18),
+                    );
+                    ui.painter().rect_stroke(
+                        drawn,
+                        theme::rounding(4),
+                        Stroke::new(1.5_f32, p.accent),
+                    );
                     let selection_size = selection.size();
                     ui.painter().text(
                         drawn.left_top() + Vec2::new(6.0, 6.0),
@@ -420,23 +475,37 @@ impl ScreenshotTool {
             ui::card_title(ui, "Preview");
             ui.add_space(6.0);
             let Some(shot) = self.gallery.get(self.selected) else {
-                ui::empty_state(ui, "image", "No capture yet", "Take a capture to see it here.");
+                ui::empty_state(
+                    ui,
+                    "image",
+                    "No capture yet",
+                    "Take a capture to see it here.",
+                );
                 return;
             };
             let (width, height) = shot.image.dimensions();
             let max_width = ui.available_width().max(120.0);
-            let scale = (max_width / width as f32).min(360.0 / height as f32).min(1.0);
+            let scale = (max_width / width as f32)
+                .min(360.0 / height as f32)
+                .min(1.0);
             let size = Vec2::new(width as f32 * scale, height as f32 * scale);
             ui.vertical_centered(|ui| {
                 ui.add(egui::Image::from_texture(&shot.texture).fit_to_exact_size(size));
             });
             ui.add_space(4.0);
-            ui.label(RichText::new(&shot.label).font(font(12.0, "medium")).color(p.muted));
+            ui.label(
+                RichText::new(&shot.label)
+                    .font(font(12.0, "medium"))
+                    .color(p.muted),
+            );
             ui.add_space(8.0);
 
             ui.horizontal_wrapped(|ui| {
                 let busy = self.save_job.is_running() || self.copy_job.is_running();
-                if ui.add_enabled(!busy, egui::Button::new("Save PNG")).clicked() {
+                if ui
+                    .add_enabled(!busy, egui::Button::new("Save PNG"))
+                    .clicked()
+                {
                     let image = shot.image.clone();
                     self.save_job = Job::spawn(ctx.egui, move || {
                         let Some(path) = rfd::FileDialog::new()
@@ -452,7 +521,10 @@ impl ScreenshotTool {
                         Ok(format!("Saved {}", path.display()))
                     });
                 }
-                if ui.add_enabled(!busy, egui::Button::new("Save JPEG")).clicked() {
+                if ui
+                    .add_enabled(!busy, egui::Button::new("Save JPEG"))
+                    .clicked()
+                {
                     let image = shot.image.clone();
                     self.save_job = Job::spawn(ctx.egui, move || {
                         let Some(path) = rfd::FileDialog::new()
@@ -468,7 +540,10 @@ impl ScreenshotTool {
                         Ok(format!("Saved {}", path.display()))
                     });
                 }
-                if ui.add_enabled(!busy, egui::Button::new("Copy to clipboard")).clicked() {
+                if ui
+                    .add_enabled(!busy, egui::Button::new("Copy to clipboard"))
+                    .clicked()
+                {
                     let image = shot.image.clone();
                     self.copy_job = Job::spawn(ctx.egui, move || {
                         let mut clipboard = arboard::Clipboard::new().map_err(|e| e.to_string())?;
@@ -520,7 +595,11 @@ impl ScreenshotTool {
                         choose = Some(index);
                     }
                     if selected {
-                        ui.painter().rect_stroke(response.rect, theme::rounding(4), Stroke::new(2.0_f32, p.accent));
+                        ui.painter().rect_stroke(
+                            response.rect,
+                            theme::rounding(4),
+                            Stroke::new(2.0_f32, p.accent),
+                        );
                     }
                     response.on_hover_text(shot.label.clone());
                 }
@@ -534,8 +613,14 @@ impl ScreenshotTool {
 
 impl Tool for ScreenshotTool {
     fn info(&self) -> ToolInfo {
-        ToolInfo::new("screenshot", "Screenshot", "Capture the screen or a region to an image", "camera", Tab::More)
-            .with_keywords(&["capture", "screen", "png", "snip"])
+        ToolInfo::new(
+            "screenshot",
+            "Screenshot",
+            "Capture the screen or a region to an image",
+            "camera",
+            Tab::More,
+        )
+        .with_keywords(&["capture", "screen", "png", "snip"])
     }
 
     fn ui(&mut self, ui: &mut Ui, ctx: &mut ToolCtx) {
@@ -564,7 +649,9 @@ impl Tool for ScreenshotTool {
         if let Some(result) = self.copy_job.poll() {
             match result {
                 Ok(message) => ctx.toasts.success(message),
-                Err(error) => ctx.toasts.error(format!("Could not copy the image: {error}")),
+                Err(error) => ctx
+                    .toasts
+                    .error(format!("Could not copy the image: {error}")),
             }
         }
 
@@ -577,10 +664,16 @@ impl Tool for ScreenshotTool {
 
         ui::scroll_area(ui, "screenshot", |ui| {
             if ui.available_width() > 700.0 {
-                ui.columns(2, |columns| {
-                    let (left, right) = columns.split_at_mut(1);
-                    self.capture_card(&mut left[0], ctx);
-                    self.preview_card(&mut right[0], ctx);
+                ui::split_columns(ui, 2, |column, index| match index {
+                    0 => {
+                        self.capture_card(column, ctx);
+                    }
+
+                    1 => {
+                        self.preview_card(column, ctx);
+                    }
+
+                    _ => {}
                 });
             } else {
                 self.capture_card(ui, ctx);
