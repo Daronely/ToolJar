@@ -1,5 +1,5 @@
 //! Application shell: custom tab bar, tool sidebar, content area, command
-//! palette, favourites and the status bar.
+//! palette, favourites, status bar and the system tray integration.
 
 use std::collections::HashMap;
 use std::time::{Duration, Instant};
@@ -8,12 +8,12 @@ use egui::{Align, Color32, Key, Layout, Margin, Modifiers, Rect, Response, RichT
 
 use crate::config::AppConfig;
 use crate::icons;
-use crate::plugin::PluginManager;
 use crate::registry::Registry;
 use crate::stats::StatsHandle;
 use crate::tabs;
 use crate::theme::{self, font, mix, palette};
 use crate::tool::{Nav, Tab, Toasts, ToolCtx};
+use crate::tray::TrayEvent;
 use crate::ui;
 
 pub struct ToolJarApp {
@@ -21,7 +21,6 @@ pub struct ToolJarApp {
     pub registry: Registry,
     pub stats: StatsHandle,
     pub toasts: Toasts,
-    pub plugins: PluginManager,
     pub tab: Tab,
     pub tool_index: Option<usize>,
     pub tool_by_tab: HashMap<Tab, usize>,
@@ -33,6 +32,13 @@ pub struct ToolJarApp {
     pub overlay_open: bool,
     pub dns: tabs::dashboard::DnsQuickState,
     pub customize_open: bool,
+    /// Set when the user really wants to quit (tray menu or disabled tray mode).
+    pub quitting: bool,
+    /// The window is currently hidden in the notification area.
+    pub hidden: bool,
+    /// Last observed `run_on_startup` value, so the registry is only touched
+    /// when the setting actually changes.
+    startup_synced: Option<bool>,
     last_save: Instant,
     pub config_dirty: bool,
     last_snapshot: String,
@@ -44,7 +50,6 @@ impl ToolJarApp {
         _cc: &eframe::CreationContext<'_>,
         config: AppConfig,
         registry: Registry,
-        plugins: PluginManager,
         stats: StatsHandle,
     ) -> Self {
         let mut app = Self {
@@ -52,7 +57,6 @@ impl ToolJarApp {
             registry,
             stats,
             toasts: Toasts::default(),
-            plugins,
             tab: Tab::Dashboard,
             tool_index: None,
             tool_by_tab: HashMap::new(),
@@ -64,12 +68,16 @@ impl ToolJarApp {
             overlay_open: false,
             dns: tabs::dashboard::DnsQuickState::default(),
             customize_open: false,
+            quitting: false,
+            hidden: false,
+            startup_synced: None,
             last_save: Instant::now(),
             config_dirty: false,
             last_snapshot: String::new(),
             last_check: Instant::now(),
         };
         app.overlay_open = app.config.overlay.enabled;
+        app.sync_startup(false);
         if let Some(id) = app.config.last_tool.clone() {
             app.open_tool(&id);
         }
@@ -90,7 +98,7 @@ impl ToolJarApp {
 
     pub fn open_tab(&mut self, tab: Tab) {
         self.tab = tab;
-        if tab == Tab::Dashboard || tab == Tab::Settings || tab == Tab::Plugins {
+        if !tab.has_tools() {
             self.tool_index = None;
         } else if let Some(index) = self.tool_by_tab.get(&tab).copied() {
             self.tool_index = Some(index);
@@ -114,6 +122,32 @@ impl ToolJarApp {
         self.last_save = Instant::now();
     }
 
+    /// Keep the Windows start-up entry in sync with the setting.
+    fn sync_startup(&mut self, notify: bool) {
+        if self.startup_synced == Some(self.config.run_on_startup) {
+            return;
+        }
+        self.startup_synced = Some(self.config.run_on_startup);
+        match crate::startup::set_enabled(self.config.run_on_startup) {
+            Ok(()) => {
+                if notify {
+                    self.toasts.success(if self.config.run_on_startup {
+                        "ToolJar will start with Windows"
+                    } else {
+                        "Start-up entry removed"
+                    });
+                }
+            }
+            Err(e) => {
+                self.config.run_on_startup = crate::startup::is_enabled();
+                self.startup_synced = Some(self.config.run_on_startup);
+                if notify {
+                    self.toasts.error(format!("Could not update the start-up entry: {e}"));
+                }
+            }
+        }
+    }
+
     // ----------------------------------------------------------------- update
 
     fn handle_shortcuts(&mut self, ctx: &egui::Context) {
@@ -128,28 +162,74 @@ impl ToolJarApp {
         }
     }
 
+    /// React to the tray icon and to the window close button.
+    fn handle_window_lifecycle(&mut self, ctx: &egui::Context) {
+        let mut show = false;
+        for event in crate::tray::poll() {
+            match event {
+                TrayEvent::Show => show = true,
+                TrayEvent::Quit => self.quitting = true,
+            }
+        }
+        if show {
+            self.hidden = false;
+            ctx.send_viewport_cmd(egui::ViewportCommand::Visible(true));
+            ctx.send_viewport_cmd(egui::ViewportCommand::Focus);
+        }
+
+        if ctx.input(|i| i.viewport().close_requested()) {
+            if self.quitting || !self.config.minimize_to_tray || !crate::tray::is_available() {
+                self.quitting = true;
+            } else {
+                // Hide instead of closing; the tray icon brings the window back.
+                self.hidden = true;
+                ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
+                ctx.send_viewport_cmd(egui::ViewportCommand::Visible(false));
+            }
+        }
+        if self.quitting {
+            ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+        }
+    }
+
     // ---------------------------------------------------------------- top bar
 
     fn top_bar(&mut self, ui: &mut Ui) {
         let p = palette();
-        let compact = ui.available_width() < 1040.0;
-        let very_compact = ui.available_width() < 760.0;
+        let width = ui.available_width();
+        let show_brand_text = width > 1180.0;
+        let show_tab_labels = width > 1000.0;
+        let search_width = if width > 1000.0 {
+            190.0
+        } else if width > 760.0 {
+            140.0
+        } else {
+            34.0
+        };
 
-        ui.horizontal(|ui| {
+        ui.horizontal_centered(|ui| {
             // Brand
             let (rect, _) = ui.allocate_exact_size(Vec2::splat(30.0), Sense::hover());
-            ui.painter().rect_filled(rect, crate::theme::rounding(9), p.accent);
+            ui.painter().rect_filled(rect, theme::rounding(9), p.accent);
             icons::paint_at(ui, rect.shrink(6.0), "tooljar", p.on_accent);
-            if !very_compact {
+            if show_brand_text {
                 ui.add_space(2.0);
                 ui.label(RichText::new("ToolJar").font(font(16.0, "bold")).color(p.text));
             }
-            ui.add_space(8.0);
+            ui.add_space(6.0);
 
-            // Tabs
-            for tab in Tab::MAIN {
-                self.tab_button(ui, tab, compact);
-            }
+            // Tabs. The strip scrolls horizontally so narrow windows never
+            // clip or overlap the buttons on the right.
+            egui::ScrollArea::horizontal()
+                .id_salt("tab_strip")
+                .auto_shrink([false, false])
+                .show(ui, |ui| {
+                    ui.horizontal_centered(|ui| {
+                        for tab in Tab::MAIN {
+                            self.tab_button(ui, tab, show_tab_labels);
+                        }
+                    });
+                });
 
             // Right side controls
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
@@ -164,52 +244,67 @@ impl ToolJarApp {
                 }
 
                 // Search trigger
-                let width = if very_compact { 34.0 } else { 190.0 };
-                let (rect, resp) = ui.allocate_exact_size(Vec2::new(width, 28.0), Sense::click());
+                let (rect, resp) = ui.allocate_exact_size(Vec2::new(search_width, 28.0), Sense::click());
                 let bg = if resp.hovered() { p.card_hover } else { p.input };
-                ui.painter().rect_filled(rect, crate::theme::rounding(theme::radius()), bg);
+                ui.painter().rect_filled(rect, theme::rounding(theme::radius()), bg);
                 ui.painter()
-                    .rect_stroke(rect, crate::theme::rounding(theme::radius()), egui::Stroke::new(1.0_f32, p.border));
-                if very_compact {
+                    .rect_stroke(rect, theme::rounding(theme::radius()), egui::Stroke::new(1.0_f32, p.border));
+                if search_width < 60.0 {
                     icons::paint_at(ui, rect.shrink(8.0), "search", p.muted);
                 } else {
-                    icons::paint_at(ui, Rect::from_min_size(rect.min + Vec2::new(9.0, 6.0), Vec2::splat(16.0)), "search", p.muted);
-                    ui.painter().text(
-                        rect.min + Vec2::new(32.0, rect.height() / 2.0),
-                        egui::Align2::LEFT_CENTER,
-                        "Search tools",
-                        font(13.0, "medium"),
+                    icons::paint_at(
+                        ui,
+                        Rect::from_min_size(rect.min + Vec2::new(9.0, 6.0), Vec2::splat(16.0)),
+                        "search",
                         p.muted,
                     );
-                    let hint = "Ctrl K";
-                    let galley = ui.painter().layout_no_wrap(hint.to_string(), font(11.0, "medium"), p.faint);
-                    let hint_rect = Rect::from_min_size(
-                        egui::pos2(rect.right() - galley.size().x - 16.0, rect.center().y - 8.0),
-                        Vec2::new(galley.size().x + 8.0, 16.0),
-                    );
-                    ui.painter().rect_filled(hint_rect, crate::theme::rounding(5), p.card);
-                    ui.painter()
-                        .text(hint_rect.center(), egui::Align2::CENTER_CENTER, hint, font(11.0, "medium"), p.muted);
+                    let hint_room = rect.width() - 40.0;
+                    if hint_room > 60.0 {
+                        ui.painter().text(
+                            rect.min + Vec2::new(32.0, rect.height() / 2.0),
+                            egui::Align2::LEFT_CENTER,
+                            "Search tools",
+                            font(13.0, "medium"),
+                            p.muted,
+                        );
+                        if hint_room > 150.0 {
+                            let hint = "Ctrl K";
+                            let galley = ui.painter().layout_no_wrap(hint.to_string(), font(11.0, "medium"), p.muted);
+                            let hint_rect = Rect::from_min_size(
+                                egui::pos2(rect.right() - galley.size().x - 16.0, rect.center().y - 8.0),
+                                Vec2::new(galley.size().x + 8.0, 16.0),
+                            );
+                            ui.painter().rect_filled(hint_rect, theme::rounding(5), p.card);
+                            ui.painter().text(
+                                hint_rect.center(),
+                                egui::Align2::CENTER_CENTER,
+                                hint,
+                                font(11.0, "medium"),
+                                p.muted,
+                            );
+                        }
+                    }
                 }
                 if resp.clicked() {
                     self.search_open = true;
                     self.search_query.clear();
                     self.search_selected = 0;
                 }
+                resp.on_hover_text("Search tools (Ctrl+K)");
             });
         });
     }
 
-    fn tab_button(&mut self, ui: &mut Ui, tab: Tab, compact: bool) {
+    fn tab_button(&mut self, ui: &mut Ui, tab: Tab, show_label: bool) {
         let p = palette();
         let label = tab.title();
         let font_id = font(13.0, "semibold");
-        let text_width = if compact {
-            0.0
-        } else {
+        let text_width = if show_label {
             ui.painter().layout_no_wrap(label.to_string(), font_id.clone(), p.text).size().x
+        } else {
+            0.0
         };
-        let width = if compact { 38.0 } else { text_width + 44.0 };
+        let width = if show_label { text_width + 44.0 } else { 38.0 };
         let (rect, resp) = ui.allocate_exact_size(Vec2::new(width, 32.0), Sense::click());
         let active = self.tab == tab;
         let t = ui.ctx().animate_bool(resp.id, active);
@@ -223,25 +318,24 @@ impl ToolJarApp {
             Color32::TRANSPARENT
         };
         if bg != Color32::TRANSPARENT {
-            ui.painter().rect_filled(rect, crate::theme::rounding(theme::radius()), bg);
+            ui.painter().rect_filled(rect, theme::rounding(theme::radius()), bg);
         }
         if active {
             let underline = Rect::from_min_size(
                 egui::pos2(rect.left() + 10.0, rect.bottom() - 2.0),
                 Vec2::new((rect.width() - 20.0) * t, 2.0),
             );
-            ui.painter().rect_filled(underline, crate::theme::rounding(1), p.accent);
+            ui.painter().rect_filled(underline, theme::rounding(1), p.accent);
         }
 
-        let color = if active { p.text } else if hovered { p.text } else { p.muted };
-        if compact {
-            icons::paint_at(ui, rect.shrink(9.0), tab.icon(), if active { p.accent } else { color });
-        } else {
+        let color = if active || hovered { p.text } else { p.muted };
+        let icon_color = if active { p.accent } else { color };
+        if show_label {
             icons::paint_at(
                 ui,
                 Rect::from_min_size(egui::pos2(rect.left() + 10.0, rect.center().y - 8.0), Vec2::splat(16.0)),
                 tab.icon(),
-                if active { p.accent } else { color },
+                icon_color,
             );
             ui.painter().text(
                 egui::pos2(rect.left() + 32.0, rect.center().y),
@@ -250,6 +344,8 @@ impl ToolJarApp {
                 font_id,
                 color,
             );
+        } else {
+            icons::paint_at(ui, rect.shrink(9.0), tab.icon(), icon_color);
         }
         let resp = resp.on_hover_text(label);
         if resp.clicked() {
@@ -261,7 +357,7 @@ impl ToolJarApp {
 
     fn tool_sidebar(&mut self, ui: &mut Ui, tools: &[usize], collapsed: bool) {
         let p = palette();
-        ui.add_space(4.0);
+        ui.add_space(2.0);
         if !collapsed {
             ui.label(RichText::new(self.tab.title().to_uppercase()).font(font(11.0, "semibold")).color(p.faint));
             ui.add_space(4.0);
@@ -280,25 +376,33 @@ impl ToolJarApp {
                 Color32::TRANSPARENT
             };
             if bg != Color32::TRANSPARENT {
-                ui.painter().rect_filled(rect, crate::theme::rounding(theme::radius()), bg);
+                ui.painter().rect_filled(rect, theme::rounding(theme::radius()), bg);
             }
             if active {
                 let bar = Rect::from_min_size(rect.min + Vec2::new(0.0, 7.0), Vec2::new(3.0, height - 14.0));
-                ui.painter().rect_filled(bar, crate::theme::rounding(2), p.accent);
+                ui.painter().rect_filled(bar, theme::rounding(2), p.accent);
             }
-            let color = if active { p.text } else if hovered { p.text } else { p.muted };
+            let color = if active || hovered { p.text } else { p.muted };
             let icon_rect = Rect::from_min_size(egui::pos2(rect.left() + 12.0, rect.center().y - 8.0), Vec2::splat(16.0));
             icons::paint_at(ui, icon_rect, info.icon, if active { p.accent } else { color });
             if !collapsed {
-                ui.painter().text(
-                    egui::pos2(rect.left() + 36.0, rect.center().y),
-                    egui::Align2::LEFT_CENTER,
-                    info.name,
+                let star = self.config.is_favorite(info.id);
+                let text_max = rect.width() - 36.0 - if star { 26.0 } else { 0.0 };
+                let galley = ui.painter().layout(
+                    info.name.to_string(),
                     font(13.0, if active { "semibold" } else { "medium" }),
                     color,
+                    text_max.max(20.0),
                 );
-                if self.config.is_favorite(info.id) {
-                    let star_rect = Rect::from_min_size(egui::pos2(rect.right() - 24.0, rect.center().y - 7.0), Vec2::splat(14.0));
+                let text_height = galley.size().y;
+                ui.painter().galley(
+                    egui::pos2(rect.left() + 36.0, rect.center().y - text_height / 2.0),
+                    galley,
+                    color,
+                );
+                if star {
+                    let star_rect =
+                        Rect::from_min_size(egui::pos2(rect.right() - 24.0, rect.center().y - 7.0), Vec2::splat(14.0));
                     icons::paint_at(ui, star_rect, "star", p.warning);
                 }
             }
@@ -318,24 +422,18 @@ impl ToolJarApp {
 
     fn tool_header(&mut self, ui: &mut Ui, index: usize) {
         let info = self.registry.entries()[index].info;
-        let mut favorite = self.config.is_favorite(info.id);
-        let mut pinned = self.config.quick_access.iter().any(|id| id == info.id);
-        let plugin = self.registry.entries()[index].plugin.clone();
+        let favorite = self.config.is_favorite(info.id);
+        let pinned = self.config.quick_access.iter().any(|id| id == info.id);
 
         ui::page_header(ui, info.icon, info.name, info.description, |ui| {
-            if let Some(plugin) = plugin {
-                ui::badge(ui, &plugin, palette().accent);
-                ui.add_space(4.0);
-            }
             let pin_resp = ui::icon_button(ui, "pin", if pinned { "Remove from dashboard" } else { "Pin to dashboard" });
             if pin_resp.clicked() {
-                pinned = !pinned;
                 self.config.toggle_quick_access(info.id);
                 self.mark_dirty();
             }
-            let star_resp = ui::icon_button(ui, "star", if favorite { "Remove from favorites" } else { "Add to favorites" });
+            let star_resp =
+                ui::icon_button(ui, "star", if favorite { "Remove from favorites" } else { "Add to favorites" });
             if star_resp.clicked() {
-                favorite = !favorite;
                 self.config.toggle_favorite(info.id);
                 self.mark_dirty();
             }
@@ -359,64 +457,58 @@ impl ToolJarApp {
             }
             Tab::Settings => {
                 let mut changed = false;
-                tabs::settings::show(ui, &mut self.config, &mut self.plugins, &mut changed, &mut self.toasts);
+                tabs::settings::show(ui, &mut self.config, &mut changed, &mut self.toasts);
                 if changed {
                     self.theme_dirty = true;
                     self.mark_dirty();
                 }
-            }
-            Tab::Plugins => {
-                let mut rescan = false;
-                tabs::plugins::show(ui, &self.plugins, &self.registry, &mut rescan, &mut self.toasts);
-                if rescan {
-                    self.rescan_plugins();
-                }
+                self.sync_startup(true);
             }
             tab => {
                 let tools = self.registry.by_tab(tab);
                 let mut nav = Nav::default();
                 let width = ui.available_width();
-                let collapsed = width < 900.0;
-                let stacked = width < 620.0;
+                let stacked = width < 640.0;
+                let collapsed = width < 920.0;
 
                 if stacked {
                     self.tool_chips(ui, &tools);
                 }
 
+                let height = ui.available_height();
                 ui.horizontal_top(|ui| {
                     if !stacked {
                         let side_width = if collapsed { 52.0 } else { 216.0 };
-                        ui.allocate_ui_with_layout(
-                            Vec2::new(side_width, ui.available_height()),
-                            Layout::top_down(Align::Min),
-                            |ui| {
-                                ui::scroll_area(ui, ("sidebar", tab.id()), |ui| self.tool_sidebar(ui, &tools, collapsed));
-                            },
-                        );
-                        ui.add_space(4.0);
+                        ui.allocate_ui_with_layout(Vec2::new(side_width, height), Layout::top_down(Align::Min), |ui| {
+                            ui::scroll_area(ui, ("sidebar", tab.id()), |ui| self.tool_sidebar(ui, &tools, collapsed));
+                        });
+                        ui.add_space(6.0);
                     }
 
-                    ui.vertical(|ui| {
-                        if let Some(index) = self.tool_index {
-                            self.tool_header(ui, index);
-                            let entry = self.registry.entry_mut(index);
-                            let info = entry.info;
-                            let egui_ctx = ui.ctx().clone();
-                            let mut ctx = ToolCtx {
-                                egui: &egui_ctx,
-                                stats: &self.stats,
-                                toasts: &mut self.toasts,
-                                config: &mut self.config,
-                                nav: &mut nav,
-                            };
-                            let _ = info;
-                            entry.tool.ui(ui, &mut ctx);
-                        } else if let Some(&first) = tools.first() {
-                            self.tool_index = Some(first);
-                        } else {
-                            ui::empty_state(ui, "package", "No tools in this tab", "Install a plugin to extend ToolJar.");
-                        }
-                    });
+                    let content_width = ui.available_width();
+                    ui.allocate_ui_with_layout(
+                        Vec2::new(content_width, height),
+                        Layout::top_down(Align::Min),
+                        |ui| {
+                            if let Some(index) = self.tool_index {
+                                self.tool_header(ui, index);
+                                let entry = self.registry.entry_mut(index);
+                                let egui_ctx = ui.ctx().clone();
+                                let mut ctx = ToolCtx {
+                                    egui: &egui_ctx,
+                                    stats: &self.stats,
+                                    toasts: &mut self.toasts,
+                                    config: &mut self.config,
+                                    nav: &mut nav,
+                                };
+                                entry.tool.ui(ui, &mut ctx);
+                            } else if let Some(&first) = tools.first() {
+                                self.tool_index = Some(first);
+                            } else {
+                                ui::empty_state(ui, "package", "No tools in this tab", "This tab has no tools yet.");
+                            }
+                        },
+                    );
                 });
                 self.apply_nav(nav);
             }
@@ -427,6 +519,7 @@ impl ToolJarApp {
         let p = palette();
         egui::ScrollArea::horizontal()
             .id_salt("tool_chips")
+            .auto_shrink([false, false])
             .show(ui, |ui| {
                 ui.horizontal(|ui| {
                     for &index in tools {
@@ -436,7 +529,7 @@ impl ToolJarApp {
                         let galley = ui.painter().layout_no_wrap(info.name.to_string(), font(12.0, "semibold"), color);
                         let (rect, resp) = ui.allocate_exact_size(Vec2::new(galley.size().x + 40.0, 28.0), Sense::click());
                         let bg = if active { p.accent } else { p.card };
-                        ui.painter().rect_filled(rect, crate::theme::rounding(14), bg);
+                        ui.painter().rect_filled(rect, theme::rounding(14), bg);
                         icons::paint_at(
                             ui,
                             Rect::from_min_size(egui::pos2(rect.left() + 10.0, rect.center().y - 7.0), Vec2::splat(14.0)),
@@ -453,6 +546,9 @@ impl ToolJarApp {
                         if resp.clicked() {
                             self.tool_index = Some(index);
                             self.tool_by_tab.insert(self.tab, index);
+                            self.config.note_recent(info.id);
+                            self.config.last_tool = Some(info.id.to_string());
+                            self.mark_dirty();
                         }
                     }
                 });
@@ -481,19 +577,22 @@ impl ToolJarApp {
 
         // Dim the background so the palette stands out.
         let layer = egui::LayerId::new(egui::Order::Middle, egui::Id::new("palette_dim"));
-        ctx.layer_painter(layer).rect_filled(ctx.screen_rect(), crate::theme::rounding(0), Color32::from_black_alpha(120));
+        let screen = ctx.screen_rect();
+        let dim = ctx.layer_painter(layer);
+        dim.rect_filled(screen, theme::rounding(0), Color32::from_black_alpha(120));
 
+        let palette_width = (screen.width() - 40.0).clamp(320.0, 560.0);
         egui::Window::new("search_palette")
             .title_bar(false)
             .resizable(false)
             .collapsible(false)
             .anchor(egui::Align2::CENTER_TOP, Vec2::new(0.0, 90.0))
-            .fixed_size(Vec2::new(560.0, 380.0))
+            .fixed_size(Vec2::new(palette_width, 380.0))
             .frame(
                 egui::Frame::none()
                     .fill(p.panel)
                     .stroke(egui::Stroke::new(1.0_f32, p.border))
-                    .rounding(crate::theme::rounding(theme::radius() + 4))
+                    .rounding(theme::rounding(theme::radius() + 4))
                     .inner_margin(Margin::same(14.0))
                     .shadow(egui::epaint::Shadow {
                         offset: egui::vec2(0.0, 12.0),
@@ -503,7 +602,8 @@ impl ToolJarApp {
                     }),
             )
             .show(ctx, |ui| {
-                let resp = ui::search_field(ui, &mut self.search_query, "Search tools, tabs and actions", ui.available_width() - 30.0);
+                let resp =
+                    ui::search_field(ui, &mut self.search_query, "Search tools, tabs and actions", ui.available_width() - 30.0);
                 if self.search_query.is_empty() && !resp.has_focus() {
                     resp.request_focus();
                 }
@@ -541,7 +641,11 @@ impl ToolJarApp {
                             let (rect, resp) =
                                 ui.allocate_exact_size(Vec2::new(ui.available_width(), 44.0), Sense::click());
                             if is_selected || resp.hovered() {
-                                ui.painter().rect_filled(rect, crate::theme::rounding(theme::radius()), if is_selected { p.accent_soft() } else { p.card_hover });
+                                ui.painter().rect_filled(
+                                    rect,
+                                    theme::rounding(theme::radius()),
+                                    if is_selected { p.accent_soft() } else { p.card_hover },
+                                );
                             }
                             icons::paint_at(
                                 ui,
@@ -549,27 +653,35 @@ impl ToolJarApp {
                                 info.icon,
                                 if is_selected { p.accent } else { p.muted },
                             );
-                            ui.painter().text(
-                                egui::pos2(rect.left() + 42.0, rect.center().y - 8.0),
-                                egui::Align2::LEFT_CENTER,
-                                info.name,
+                            let tab_text = info.tab.title();
+                            let tab_galley =
+                                ui.painter().layout_no_wrap(tab_text.to_string(), font(11.0, "medium"), p.faint);
+                            let text_width = rect.width() - 54.0 - tab_galley.size().x - 12.0;
+                            let title = ui.painter().layout(
+                                info.name.to_string(),
                                 font(13.0, "semibold"),
                                 p.text,
+                                text_width.max(40.0),
                             );
-                            ui.painter().text(
-                                egui::pos2(rect.left() + 42.0, rect.center().y + 9.0),
-                                egui::Align2::LEFT_CENTER,
-                                info.description,
+                            ui.painter().galley(
+                                egui::pos2(rect.left() + 42.0, rect.center().y - title.size().y - 1.0),
+                                title,
+                                p.text,
+                            );
+                            let desc = ui.painter().layout(
+                                info.description.to_string(),
                                 font(11.0, "medium"),
                                 p.muted,
+                                text_width.max(40.0),
                             );
-                            let tab_text = info.tab.title();
-                            let galley = ui.painter().layout_no_wrap(tab_text.to_string(), font(11.0, "medium"), p.faint);
-                            ui.painter().text(
-                                egui::pos2(rect.right() - galley.size().x - 12.0, rect.center().y),
-                                egui::Align2::LEFT_CENTER,
-                                tab_text,
-                                font(11.0, "medium"),
+                            ui.painter().galley(
+                                egui::pos2(rect.left() + 42.0, rect.center().y + 3.0),
+                                desc,
+                                p.muted,
+                            );
+                            ui.painter().galley(
+                                egui::pos2(rect.right() - tab_galley.size().x - 12.0, rect.center().y - tab_galley.size().y / 2.0),
+                                tab_galley,
                                 p.faint,
                             );
                             if resp.clicked() {
@@ -600,7 +712,7 @@ impl ToolJarApp {
                 egui::Frame::none()
                     .fill(p.panel)
                     .stroke(egui::Stroke::new(1.0_f32, p.border))
-                    .rounding(crate::theme::rounding(theme::radius() + 2))
+                    .rounding(theme::rounding(theme::radius() + 2))
                     .inner_margin(Margin::same(12.0)),
             )
             .show(ctx, |ui| {
@@ -639,17 +751,18 @@ impl ToolJarApp {
     fn status_bar(&mut self, ui: &mut Ui) {
         let p = palette();
         let snap = self.stats.snapshot();
-        ui.horizontal(|ui| {
+        let width = ui.available_width();
+        ui.horizontal_centered(|ui| {
             let tool_name = self
                 .tool_index
                 .and_then(|i| self.registry.entries().get(i))
                 .map(|e| format!("{}  /  {}", e.info.tab.title(), e.info.name))
                 .unwrap_or_else(|| self.tab.title().to_string());
-            ui.label(RichText::new(tool_name).font(font(11.0, "medium")).color(p.muted));
+            if width > 520.0 {
+                ui.label(RichText::new(tool_name).font(font(11.0, "medium")).color(p.muted));
+            }
 
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                ui.label(RichText::new(format!("v{}", env!("CARGO_PKG_VERSION"))).font(font(11.0, "medium")).color(p.faint));
-                ui.add_space(10.0);
                 let item = |ui: &mut Ui, icon: &str, text: String, color: Color32| {
                     ui.horizontal(|ui| {
                         icons::show(ui, icon, 13.0, color);
@@ -657,37 +770,22 @@ impl ToolJarApp {
                     });
                     ui.add_space(10.0);
                 };
+                ui.label(RichText::new(format!("v{}", env!("CARGO_PKG_VERSION"))).font(font(11.0, "medium")).color(p.faint));
+                ui.add_space(10.0);
                 item(ui, "cpu", format!("{:.0}%", snap.cpu_usage), p.accent);
                 item(ui, "memory-stick", format!("{:.0}%", snap.mem_percent()), p.success);
-                item(
-                    ui,
-                    "arrow-down",
-                    crate::util::format_rate(snap.rx_rate),
-                    p.warning,
-                );
-                item(ui, "arrow-up", crate::util::format_rate(snap.tx_rate), p.warning);
-                if !snap.host_name.is_empty() {
+                if width > 700.0 {
+                    item(ui, "arrow-down", crate::util::format_rate(snap.rx_rate), p.warning);
+                    item(ui, "arrow-up", crate::util::format_rate(snap.tx_rate), p.warning);
+                }
+                if let Some(temp) = snap.cpu_temp {
+                    item(ui, "thermometer", format!("{temp:.0} °C"), p.danger);
+                }
+                if width > 980.0 && !snap.host_name.is_empty() {
                     item(ui, "monitor", snap.host_name.clone(), p.faint);
                 }
             });
         });
-    }
-
-    fn rescan_plugins(&mut self) {
-        let dir = self.config.plugin_dir();
-        let disabled = self.config.plugins.disabled.clone();
-        let mut manager = PluginManager::load(&dir, &disabled);
-        let mut registry = std::mem::take(&mut self.registry);
-        manager.install(&mut registry);
-        let count = manager.plugins.len();
-        let errors = manager.errors.len();
-        self.plugins = manager;
-        self.registry = registry;
-        if errors > 0 {
-            self.toasts.warning(format!("{errors} plugin(s) failed to load"));
-        } else {
-            self.toasts.success(format!("{count} plugin(s) available"));
-        }
     }
 }
 
@@ -698,6 +796,7 @@ impl eframe::App for ToolJarApp {
             self.theme_dirty = false;
         }
         self.handle_shortcuts(ctx);
+        self.handle_window_lifecycle(ctx);
         if self.toasts.tick() {
             ctx.request_repaint();
         }
@@ -752,6 +851,7 @@ impl eframe::App for ToolJarApp {
 
     fn on_exit(&mut self, _gl: Option<&eframe::glow::Context>) {
         self.save_config();
+        crate::tray::shutdown();
     }
 }
 

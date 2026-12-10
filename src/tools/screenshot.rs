@@ -57,11 +57,11 @@ impl CaptureMode {
 
 /// A rectangle on the virtual desktop, in physical pixels.
 #[derive(Clone, Copy, Debug)]
-struct ScreenRect {
-    x: i32,
-    y: i32,
-    width: i32,
-    height: i32,
+pub(crate) struct ScreenRect {
+    pub x: i32,
+    pub y: i32,
+    pub width: i32,
+    pub height: i32,
 }
 
 struct Shot {
@@ -107,7 +107,7 @@ impl Default for ScreenshotTool {
 }
 
 #[cfg(windows)]
-fn virtual_screen() -> Option<ScreenRect> {
+pub(crate) fn virtual_screen() -> Option<ScreenRect> {
     use windows::Win32::UI::WindowsAndMessaging::{
         GetSystemMetrics, SM_CXVIRTUALSCREEN, SM_CYVIRTUALSCREEN, SM_XVIRTUALSCREEN, SM_YVIRTUALSCREEN,
     };
@@ -125,12 +125,12 @@ fn virtual_screen() -> Option<ScreenRect> {
 }
 
 #[cfg(not(windows))]
-fn virtual_screen() -> Option<ScreenRect> {
+pub(crate) fn virtual_screen() -> Option<ScreenRect> {
     None
 }
 
 #[cfg(windows)]
-fn primary_screen() -> Option<ScreenRect> {
+pub(crate) fn primary_screen() -> Option<ScreenRect> {
     use windows::Win32::UI::WindowsAndMessaging::{GetSystemMetrics, SM_CXSCREEN, SM_CYSCREEN};
     unsafe {
         let width = GetSystemMetrics(SM_CXSCREEN);
@@ -144,12 +144,12 @@ fn primary_screen() -> Option<ScreenRect> {
 }
 
 #[cfg(not(windows))]
-fn primary_screen() -> Option<ScreenRect> {
+pub(crate) fn primary_screen() -> Option<ScreenRect> {
     None
 }
 
 #[cfg(windows)]
-fn capture(region: ScreenRect) -> Result<image::RgbaImage, String> {
+pub(crate) fn capture(region: ScreenRect) -> Result<image::RgbaImage, String> {
     use windows::Win32::Foundation::HWND;
     use windows::Win32::Graphics::Gdi::{
         BitBlt, CreateCompatibleBitmap, CreateCompatibleDC, DeleteDC, DeleteObject, GetDC, GetDIBits, ReleaseDC, SelectObject,
@@ -231,7 +231,7 @@ fn capture(region: ScreenRect) -> Result<image::RgbaImage, String> {
 }
 
 #[cfg(not(windows))]
-fn capture(_region: ScreenRect) -> Result<image::RgbaImage, String> {
+pub(crate) fn capture(_region: ScreenRect) -> Result<image::RgbaImage, String> {
     Err("Screen capture is only available on Windows.".to_string())
 }
 

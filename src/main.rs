@@ -5,18 +5,20 @@
 mod app;
 mod config;
 mod dns;
+mod gaming;
 mod hwmon;
 mod icmp;
 mod icons;
 mod net;
 mod overlay;
-mod plugin;
 mod registry;
+mod startup;
 mod stats;
 mod tabs;
 mod theme;
 mod tool;
 mod tools;
+mod tray;
 mod ui;
 mod util;
 
@@ -24,7 +26,6 @@ use std::sync::Arc;
 
 use crate::app::ToolJarApp;
 use crate::config::AppConfig;
-use crate::plugin::PluginManager;
 use crate::registry::Registry;
 use crate::stats::StatsHandle;
 
@@ -53,11 +54,12 @@ fn main() -> eframe::Result<()> {
             "network" => Some(tool::Tab::Network),
             "files" => Some(tool::Tab::Files),
             "developer" => Some(tool::Tab::Developer),
+            "gaming" => Some(tool::Tab::Gaming),
             "more" => Some(tool::Tab::More),
-            "plugins" => Some(tool::Tab::Plugins),
             "settings" => Some(tool::Tab::Settings),
             _ => None,
         });
+    let start_hidden = args.iter().any(|a| a == "--tray" || a == "--hidden");
 
     let config = AppConfig::load();
     let stats = StatsHandle::start();
@@ -65,19 +67,17 @@ fn main() -> eframe::Result<()> {
     let mut registry = Registry::new();
     tools::register_all(&mut registry);
 
-    let plugin_dir = config.plugin_dir();
-    let mut plugins = PluginManager::load(&plugin_dir, &config.plugins.disabled);
-    plugins.install(&mut registry);
-
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_title("ToolJar")
             .with_inner_size([1200.0, 780.0])
             .with_min_inner_size([640.0, 460.0])
+            .with_visible(!start_hidden)
             .with_icon(window_icon()),
         ..Default::default()
     };
 
+    let icon = window_icon();
     eframe::run_native(
         "ToolJar",
         options,
@@ -86,7 +86,8 @@ fn main() -> eframe::Result<()> {
             // Registers the SVG and image loaders used by the icon set and by
             // tools that render SVG (icons, QR codes, ...).
             egui_extras::install_image_loaders(&cc.egui_ctx);
-            let mut app = ToolJarApp::new(cc, config, registry, plugins, stats);
+            let mut app = ToolJarApp::new(cc, config, registry, stats);
+            tray::init(&icon);
             if let Some(id) = initial_tool.clone() {
                 app.open_tool(&id);
             }

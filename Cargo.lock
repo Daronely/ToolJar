@@ -1686,14 +1686,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "hello-plugin"
-version = "0.1.0"
-dependencies = [
- "egui",
- "tooljar-plugin-api",
-]
-
-[[package]]
 name = "hermit-abi"
 version = "0.5.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3930,7 +3922,6 @@ dependencies = [
  "hex",
  "html-escape",
  "image",
- "libloading",
  "md-5",
  "open",
  "percent-encoding",
@@ -3952,13 +3943,6 @@ dependencies = [
  "winreg",
  "wmi",
  "zip",
-]
-
-[[package]]
-name = "tooljar-plugin-api"
-version = "0.1.0"
-dependencies = [
- "egui",
 ]
 
 [[package]]

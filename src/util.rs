@@ -81,3 +81,15 @@ pub fn percent(part: f64, total: f64) -> f32 {
 pub fn err<E: std::fmt::Display>(e: E) -> String {
     e.to_string()
 }
+
+/// Name of the account that is signed in to Windows.
+pub fn current_user() -> String {
+    for var in ["USERNAME", "USER", "LOGNAME"] {
+        if let Ok(value) = std::env::var(var) {
+            if !value.trim().is_empty() {
+                return value;
+            }
+        }
+    }
+    String::new()
+}

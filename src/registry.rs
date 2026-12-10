@@ -5,8 +5,6 @@ use crate::tool::{Tab, Tool, ToolInfo};
 pub struct ToolEntry {
     pub info: ToolInfo,
     pub tool: Box<dyn Tool>,
-    /// Name of the plugin that provided the tool, if any.
-    pub plugin: Option<String>,
 }
 
 #[derive(Default)]
@@ -19,17 +17,12 @@ impl Registry {
         Self { entries: Vec::new() }
     }
 
-    /// Register a built-in tool.
+    /// Register a tool. A later registration with the same id replaces the
+    /// previous one, which keeps start-up order independent.
     pub fn register(&mut self, tool: Box<dyn Tool>) {
         let info = tool.info();
         self.entries.retain(|e| e.info.id != info.id);
-        self.entries.push(ToolEntry { info, tool, plugin: None });
-    }
-
-    /// Register a tool provided by a plugin.
-    pub fn register_plugin_tool(&mut self, info: ToolInfo, tool: Box<dyn Tool>, plugin: String) {
-        self.entries.retain(|e| e.info.id != info.id);
-        self.entries.push(ToolEntry { info, tool, plugin: Some(plugin) });
+        self.entries.push(ToolEntry { info, tool });
     }
 
     pub fn entries(&self) -> &[ToolEntry] {

@@ -21,21 +21,21 @@ pub enum Tab {
     Network,
     Files,
     Developer,
+    Gaming,
     More,
-    Plugins,
     Settings,
 }
 
 impl Tab {
-    /// The seven main tabs, in display order.
+    /// The main tabs, in display order.
     pub const MAIN: [Tab; 7] = [
         Tab::Dashboard,
         Tab::System,
         Tab::Network,
         Tab::Files,
         Tab::Developer,
+        Tab::Gaming,
         Tab::More,
-        Tab::Plugins,
     ];
 
     pub fn title(self) -> &'static str {
@@ -45,8 +45,8 @@ impl Tab {
             Tab::Network => "Network",
             Tab::Files => "Files",
             Tab::Developer => "Developer",
+            Tab::Gaming => "Gaming",
             Tab::More => "More",
-            Tab::Plugins => "Plugins",
             Tab::Settings => "Settings",
         }
     }
@@ -58,8 +58,8 @@ impl Tab {
             Tab::Network => "globe",
             Tab::Files => "folder",
             Tab::Developer => "code",
+            Tab::Gaming => "gamepad",
             Tab::More => "ellipsis",
-            Tab::Plugins => "plug",
             Tab::Settings => "settings",
         }
     }
@@ -71,10 +71,15 @@ impl Tab {
             Tab::Network => "network",
             Tab::Files => "files",
             Tab::Developer => "developer",
+            Tab::Gaming => "gaming",
             Tab::More => "more",
-            Tab::Plugins => "plugins",
             Tab::Settings => "settings",
         }
+    }
+
+    /// True for tabs that show a tool sidebar instead of a single page.
+    pub fn has_tools(self) -> bool {
+        !matches!(self, Tab::Dashboard | Tab::Settings)
     }
 }
 

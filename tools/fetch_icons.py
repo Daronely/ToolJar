@@ -22,7 +22,8 @@ text-cursor-input bug package boxes layers scan crop target timer history
 clipboard-list file-code file-code file-archive folder-search folder-tree disc fan
 microchip printer usb cable router cloud mail calendar tag bookmark calculator
 percent variable code-xml git-branch container server-cog shield-check
-trending-up trending-down cpu-usage? gauge? 
+trending-up trending-down cpu-usage? gauge?
+gamepad-2 gamepad library video trophy crosshair joystick flag monitor-play square-play
 """.split()
 
 # de-duplicate, keep order

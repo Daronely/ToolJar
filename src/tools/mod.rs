@@ -36,6 +36,16 @@ pub mod clipboard_manager;
 pub mod color_picker;
 pub mod screenshot;
 pub mod unit_converter;
+pub mod game_library;
+pub mod fps_monitor;
+pub mod hardware_monitor;
+pub mod game_booster;
+pub mod game_launcher;
+pub mod gaming_network;
+pub mod game_capture;
+pub mod gaming_profiles;
+pub mod game_storage;
+pub mod benchmark;
 
 use crate::registry::Registry;
 
@@ -74,4 +84,14 @@ pub fn register_all(registry: &mut Registry) {
     color_picker::register(registry);
     screenshot::register(registry);
     unit_converter::register(registry);
+    game_library::register(registry);
+    fps_monitor::register(registry);
+    hardware_monitor::register(registry);
+    game_booster::register(registry);
+    game_launcher::register(registry);
+    gaming_network::register(registry);
+    game_capture::register(registry);
+    gaming_profiles::register(registry);
+    game_storage::register(registry);
+    benchmark::register(registry);
 }

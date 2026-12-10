@@ -1,7 +1,7 @@
 //! Persistent application configuration.
 
 use serde::{Deserialize, Serialize};
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 use crate::theme::ThemeSettings;
 use crate::tool::Tab;
@@ -59,26 +59,12 @@ pub fn builtin_dns_profiles() -> Vec<DnsProfile> {
     ]
 }
 
-/// The user's identity, shown in Settings and on the dashboard.
-#[derive(Clone, Debug, Serialize, Deserialize)]
-#[serde(default)]
-pub struct UserProfile {
-    pub display_name: String,
-    pub github: String,
-    pub website: String,
-    pub bio: String,
-}
-
-impl Default for UserProfile {
-    fn default() -> Self {
-        Self {
-            display_name: "Daronely".to_string(),
-            github: "https://github.com/Daronely".to_string(),
-            website: String::new(),
-            bio: "Creator of ToolJar.".to_string(),
-        }
-    }
-}
+/// The author of ToolJar. These values are compiled into the binary and are
+/// deliberately not part of the configuration file, so they cannot be edited
+/// from the UI or by hand editing `config.json`.
+pub const AUTHOR_NAME: &str = "Daronely";
+pub const AUTHOR_GITHUB: &str = "https://github.com/Daronely";
+pub const AUTHOR_BIO: &str = "Creator and maintainer of ToolJar.";
 
 /// Behaviour of the floating system overlay.
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -109,18 +95,82 @@ impl Default for OverlaySettings {
     }
 }
 
-#[derive(Clone, Debug, Serialize, Deserialize)]
+/// A game known to ToolJar.
+///
+/// Entries are either detected automatically (Steam, Epic, GOG, ...) or added
+/// by hand. Manual entries win over detected ones with the same id.
+#[derive(Clone, Debug, Serialize, Deserialize, Default)]
 #[serde(default)]
-pub struct PluginSettings {
-    /// Directory scanned for plugin libraries. Empty means `plugins` next to the executable.
-    pub directory: String,
-    /// Plugin file names that are installed but not loaded.
-    pub disabled: Vec<String>,
+pub struct GameEntry {
+    pub id: String,
+    pub name: String,
+    /// Executable or launcher URI (`steam://run/...`, `com.epicgames.launcher://...`).
+    pub launch: String,
+    /// Folder that holds the game, used for the size scan.
+    pub install_dir: String,
+    /// Launcher the game came from (`Steam`, `Epic`, `GOG`, `Manual`, ...).
+    pub source: String,
+    pub favorite: bool,
+    /// Free form categories chosen by the user.
+    pub tags: Vec<String>,
+    /// Unix timestamp of the last launch through ToolJar.
+    pub last_played: u64,
+    /// Set when the user hides a detected game from the library.
+    pub hidden: bool,
 }
 
-impl Default for PluginSettings {
+/// Per game tuning applied by the Game Booster and the launcher.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(default)]
+pub struct GameProfile {
+    pub game_id: String,
+    /// `Normal`, `AboveNormal`, `High` or `Realtime`.
+    pub priority: String,
+    /// Power plan GUID to activate while the game runs (empty = keep current).
+    pub power_plan: String,
+    /// Suspend these background processes while the game runs.
+    pub suspend: Vec<String>,
+    /// Terminate these background processes while the game runs.
+    pub kill: Vec<String>,
+    /// Restrict the game to the first N logical cores (0 = all).
+    pub affinity_cores: u32,
+    /// Keep the frame time graph visible while the game runs.
+    pub show_fps: bool,
+}
+
+impl Default for GameProfile {
     fn default() -> Self {
-        Self { directory: String::new(), disabled: Vec::new() }
+        Self {
+            game_id: String::new(),
+            priority: "High".to_string(),
+            power_plan: String::new(),
+            suspend: Vec::new(),
+            kill: Vec::new(),
+            affinity_cores: 0,
+            show_fps: false,
+        }
+    }
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(default)]
+pub struct GamingSettings {
+    pub games: Vec<GameEntry>,
+    pub profiles: Vec<GameProfile>,
+    /// Processes the booster may touch when no per game profile exists.
+    pub default_suspend: Vec<String>,
+    /// Restore the previous power plan when the game exits.
+    pub restore_power_plan: bool,
+}
+
+impl Default for GamingSettings {
+    fn default() -> Self {
+        Self {
+            games: Vec::new(),
+            profiles: Vec::new(),
+            default_suspend: Vec::new(),
+            restore_power_plan: true,
+        }
     }
 }
 
@@ -138,15 +188,18 @@ pub struct AppConfig {
     /// Id of the tool open on the last run.
     pub last_tool: Option<String>,
     pub dns: DnsSettings,
-    pub profile: UserProfile,
     pub overlay: OverlaySettings,
-    pub plugins: PluginSettings,
+    pub gaming: GamingSettings,
     /// Show a confirmation before destructive actions.
     pub confirm_destructive: bool,
     /// Remember the clipboard history between runs.
     pub clipboard_history: bool,
     /// Refresh interval of the process list, in milliseconds.
     pub process_refresh_ms: u64,
+    /// Closing the window hides ToolJar in the notification area instead of quitting.
+    pub minimize_to_tray: bool,
+    /// Start ToolJar automatically when the user signs in.
+    pub run_on_startup: bool,
     pub first_run: bool,
 }
 
@@ -166,12 +219,13 @@ impl Default for AppConfig {
             recent: Vec::new(),
             last_tool: None,
             dns: DnsSettings::default(),
-            profile: UserProfile::default(),
             overlay: OverlaySettings::default(),
-            plugins: PluginSettings::default(),
+            gaming: GamingSettings::default(),
             confirm_destructive: true,
             clipboard_history: true,
             process_refresh_ms: 1000,
+            minimize_to_tray: true,
+            run_on_startup: false,
             first_run: true,
         }
     }
@@ -255,22 +309,4 @@ impl AppConfig {
         self.recent.insert(0, tool_id.to_string());
         self.recent.truncate(12);
     }
-
-    /// Directory that holds plugin libraries.
-    pub fn plugin_dir(&self) -> PathBuf {
-        if self.plugins.directory.trim().is_empty() {
-            default_plugin_dir()
-        } else {
-            PathBuf::from(&self.plugins.directory)
-        }
-    }
-}
-
-/// `plugins` folder next to the executable.
-pub fn default_plugin_dir() -> PathBuf {
-    std::env::current_exe()
-        .ok()
-        .and_then(|p| p.parent().map(Path::to_path_buf))
-        .unwrap_or_else(|| PathBuf::from("."))
-        .join("plugins")
 }

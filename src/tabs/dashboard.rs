@@ -117,11 +117,8 @@ fn greeting(ui: &mut Ui, ctx: &mut ToolCtx) {
     } else {
         "Good evening"
     };
-    let name = if ctx.config.profile.display_name.trim().is_empty() {
-        "there".to_string()
-    } else {
-        ctx.config.profile.display_name.clone()
-    };
+    let name = crate::util::current_user();
+    let name = if name.trim().is_empty() { "there".to_string() } else { name };
 
     ui.horizontal(|ui| {
         ui.vertical(|ui| {
@@ -415,7 +412,7 @@ fn customize_window(egui_ctx: &egui::Context, ctx: &mut ToolCtx, registry: &Regi
                 .id_source("customize_scroll")
                 .max_height(360.0)
                 .show(ui, |ui| {
-                    for tab in [Tab::System, Tab::Network, Tab::Files, Tab::Developer, Tab::More] {
+                    for tab in [Tab::System, Tab::Network, Tab::Files, Tab::Developer, Tab::Gaming, Tab::More] {
                         ui::section_label(ui, tab.title());
                         for index in registry.by_tab(tab) {
                             let info = registry.entries()[index].info;
