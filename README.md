@@ -1,11 +1,31 @@
-# ToolJar
+<h1 align="center">ToolJar</h1>
 
-A modular Windows toolbox written in Rust. Forty-three local tools behind one
-polished interface: system monitoring and maintenance, network diagnostics,
-file utilities, developer helpers, gaming utilities and everyday small tools.
+<p align="center">43 Windows utilities in one portable Rust application.<br />Search with <kbd>Ctrl</kbd> + <kbd>K</kbd>, pin frequent tools and keep an eye on system activity.</p>
 
-ToolJar is offline first. Only the tools on the Network tab talk to the
-internet; everything else runs entirely on your machine.
+<p align="center"><a href="https://github.com/Daronely/ToolJar/releases/latest">Windows release</a> &nbsp; · &nbsp; <a href="#building-from-source">Build from source</a> &nbsp; · &nbsp; <a href="docs/TOOLS.md">Add a tool</a> &nbsp; · &nbsp; <a href="LICENSE">MIT</a></p>
+
+<p align="center"><a href="docs/images/json-formatter.png"><img src="docs/images/json-formatter.png" width="100%" alt="ToolJar formatting its built-in JSON sample side by side" /></a></p>
+
+<p align="center"><sub>Developer → JSON Formatter · Sample input and formatted output from a local Linux build. The packaged release targets Windows.</sub></p>
+
+## Try the formatter
+
+Download the executable from the [release page](https://github.com/Daronely/ToolJar/releases) and compare its SHA-256 with the published checksum. Open **Developer → JSON Formatter**, choose **Sample** and click **Format**. Switch to **Tree** to inspect nested values.
+
+| If you need to… | Start here |
+| --- | --- |
+| Compare files before moving a folder | Files → File Hash or Duplicate Finder |
+| Convert data for a report | Developer → JSON Formatter or SQL Formatter |
+| Watch CPU and memory while another app runs | Dashboard → system overlay |
+
+<details>
+<summary><b>View the dashboard and quick access area</b></summary>
+
+![ToolJar dashboard with resource charts and pinned actions](docs/images/dashboard.png)
+
+System readings depend on the host. This local build shows unavailable sensors as `n/a`.
+
+</details>
 
 ## Highlights
 
@@ -36,18 +56,9 @@ internet; everything else runs entirely on your machine.
 - A notification area icon: closing the window keeps ToolJar in the tray, and
   **Settings > Behaviour** can start ToolJar with Windows.
 
-## Download
+## Windows release
 
-Grab the latest `tooljar.exe` from the
-[releases page](https://github.com/Daronely/ToolJar/releases) and run it. No
-installer and no runtime dependencies are required; ToolJar is a single
-portable executable.
-
-The executable is not code signed, so Windows SmartScreen may show a warning
-the first time you run it: choose **More info > Run anyway**. The binary is
-built from the sources in this repository by the workflow in
-`.github/workflows/release.yml`, and every release publishes the SHA-256 of
-the executable.
+The portable executable is unsigned. Use the [release assets](https://github.com/Daronely/ToolJar/releases) and published checksums to verify your download. The [release workflow](.github/workflows/release.yml) documents the build.
 
 ## Building from source
 
